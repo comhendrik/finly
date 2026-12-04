@@ -46,24 +46,24 @@ Fügt eine Ausgabe hinzu. Der Aufruf muss JSON mit `Content-Type: application/js
 | `month` | String | Nein | Wird ignoriert. Finly ordnet die Ausgabe immer dem in den Einstellungen gewählten aktiven Monat zu. |
 | `name` | String | Ja | Bezeichnung der Ausgabe; darf nicht leer sein. |
 | `amount` | String | Ja | Betrag als Text. Der Server entfernt alle Zeichen außer Ziffern und Kommas und verarbeitet das Komma als Dezimaltrennzeichen. |
-| `budget_id` | String | Nein | ID eines bestehenden Budgets im aktiven Monat. Wenn ausgelassen oder leer, wird eine Standardausgabe erstellt. |
+| `budget_id` | String | Nein | Wird für die Zuordnung per API-Mapping nicht verwendet. |
 | `date` | String | Nein | Ausgabedatum im Format `YYYY-MM-DD`. Ohne Angabe verwendet Finly das aktuelle Serverdatum. |
-| `category` | String | Nein | Kategorie. Standardausgaben erhalten ohne Angabe `Allgemein`; bei Budgetausgaben übernimmt Finly die Budgetkategorie oder den Budgetnamen. |
+| `category` | String | Nein | Wird für die Zuordnung per API-Mapping nicht verwendet. Ohne passendes Mapping wird die Ausgabe ohne Kategorie gespeichert. |
 
-Beispiel für eine Standardausgabe:
+Beispiel für eine API-Ausgabe (wird nur mit passendem Mapping kategorisiert):
 
 ```sh
 curl -X POST http://localhost:8080/api/v1/expenses \
   -H "Authorization: Bearer $FINLY_API_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"name":"Mittagessen","amount":"12,50","category":"Essen"}'
+  -d '{"name":"Edeka","amount":"12,50"}'
 ```
 
 Zusätzliche Zeichen im Betragstext werden serverseitig ignoriert. So wird zum Beispiel `"amount":"2,49B B-y"` als `2,49` verarbeitet.
 
-Für eine Budgetausgabe ergänze `"budget_id":"BUDGET_ID"` im JSON. Die Budget-ID muss zu einem Budget im aktiven Monat gehören. Der aktive Monat wird unter **Einstellungen → Aktiver Monat** festgelegt.
+Um API-Ausgaben einer Kategorie zuzuordnen, lege dafür ein passendes API-Mapping an. Der aktive Monat wird unter **Einstellungen → Aktiver Monat** festgelegt.
 
-Unter **Einstellungen → API-Mapping** kannst du pro Kategorie mehrere API-Namen hinterlegen, zum Beispiel `Essen` → `Edeka, Lidl, Aldi`. Der vollständige Ausgabenname wird ohne Beachtung der Groß- und Kleinschreibung abgeglichen. Gibt es im aktiven Monat ein Budget mit dieser Kategorie, wird die Ausgabe direkt diesem Budget hinzugefügt; andernfalls wird sie als Standardausgabe mit der Zielkategorie gespeichert. Ein passendes Mapping hat Vorrang vor `budget_id` und `category` aus dem API-Aufruf.
+Unter **Einstellungen → API-Mapping** kannst du pro Kategorie ein Regex-Muster hinterlegen. Das Muster wird ohne Beachtung der Groß- und Kleinschreibung auf den vollständigen Ausgabennamen angewendet und muss nicht den gesamten Namen umfassen. `CITTI` ordnet also zum Beispiel `Citti Markt` der gewählten Kategorie zu. Gibt es keinen Treffer oder die Zielkategorie nicht im aktiven Monat, wird die Ausgabe ohne Kategorie gespeichert. `budget_id` und `category` aus dem API-Aufruf werden für die Zuordnung nicht verwendet.
 
 Erfolgreich angelegte Ausgaben liefern HTTP `201 Created` und ein JSON-Objekt mit ID, Monat, Typ und Ausgabe:
 
@@ -95,7 +95,7 @@ Der API-Key kann nur Ausgaben hinzufügen. Es gibt keine API-Endpunkte zum Lesen
 
 Die Anmeldung ersetzt keine TLS-Terminierung, Firewall, sichere Host-Konfiguration oder Backups. Die Anwendung hat keinen Passwort-Reset. Ein vergessenes Passwort muss durch eine administrative Änderung des Passwort-Hashes in den PostgreSQL-Datensätzen für den betreffenden Benutzer zurückgesetzt werden.
 
-Einkommen, Fixkosten, Budgets und erfasste Ausgaben sind je Monat gespeichert. In den Einstellungen lassen sich Einkommen, Fixkosten und Monatsbudgets für den ausgewählten Monat ändern. Einzelne Ausgaben erfasst du in der Übersicht beim jeweiligen Budget. Der Tab „Standardausgaben“ erfasst Ausgaben außerhalb der Budgets und zieht sie vom nach Fixkosten und Budgetplanung verbleibenden Betrag ab. Beim ersten Speichern eines Monats werden Einkommen und Fixkosten aus dem nächstliegenden gespeicherten Monat übernommen. Liegt der Monat vor allen gespeicherten Monaten, dienen die Werte des ältesten bekannten Monats als Vorlage; für spätere Monate gelten die Werte des letzten bekannten Monats. Bereits gespeicherte Monatswerte bleiben unverändert. Der Go-Dienst speichert den Zustand in PostgreSQL.
+Einkommen, Fixkosten, Kategorien und Ausgaben sind je Monat gespeichert. In den Einstellungen lassen sich Einkommen, Fixkosten und Kategorien für den ausgewählten Monat ändern. Ausgaben erscheinen in ihrer Kategorie; beim Erfassen kann die Kategorie auch leer bleiben. Der Restbetrag berücksichtigt die Limits von Kategorien mit Obergrenze sowie die Ausgaben in Kategorien ohne Obergrenze und ohne Kategorie. Beim ersten Speichern eines Monats werden Einkommen und Fixkosten aus dem nächstliegenden gespeicherten Monat übernommen. Liegt der Monat vor allen gespeicherten Monaten, dienen die Werte des ältesten bekannten Monats als Vorlage; für spätere Monate gelten die Werte des letzten bekannten Monats. Bereits gespeicherte Monatswerte bleiben unverändert. Der Go-Dienst speichert den Zustand in PostgreSQL.
 
 ## Projektstruktur
 

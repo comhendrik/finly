@@ -30,7 +30,26 @@ func (a *App) home(c *gin.Context) {
 	}
 
 	monthData.Budgets = cloneBudgets(monthData.Budgets)
-	monthData.StandardExpenses = append([]Expense{}, monthData.StandardExpenses...)
+	uncategorized := make([]Expense, 0, len(monthData.StandardExpenses))
+	for _, expense := range monthData.StandardExpenses {
+		category := strings.TrimSpace(expense.Category)
+		if category == "" {
+			uncategorized = append(uncategorized, expense)
+			continue
+		}
+		matched := false
+		for i := range monthData.Budgets {
+			if strings.EqualFold(categoryOr(monthData.Budgets[i].Category, monthData.Budgets[i].Name), category) {
+				monthData.Budgets[i].Expenses = append(monthData.Budgets[i].Expenses, expense)
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			monthData.Budgets = append(monthData.Budgets, Budget{Name: category, Category: category, Expenses: []Expense{expense}})
+		}
+	}
+	monthData.StandardExpenses = uncategorized
 	apiMappings := append([]APIMapping{}, a.data.APIMappings...)
 	a.mu.Unlock()
 
@@ -75,28 +94,26 @@ func buildPage(month time.Time, monthKey string, monthData MonthData, income flo
 	}
 
 	freeAfterFixed := income - fixedTotal
-	if freeAfterFixed < 0 {
-		freeAfterFixed = 0
-	}
+	spentTotal := budgetExpenses + standardSpent
 
 	return Page{
-		Month:             month,
-		MonthKey:          monthKey,
-		MonthLabel:        monthLabel(month),
-		MonthShort:        monthShort(month),
-		NextMonthLabel:    monthLabel(month.AddDate(0, 1, 0)),
-		Tab:               tab,
-		Income:            income,
-		FixedTotal:        fixedTotal,
-		FreeTotal:         freeAfterFixed,
-		BudgetTotal:       budgetTotal,
-		SpentTotal:        budgetExpenses + standardSpent,
-		StandardSpent:     standardSpent,
-		Remaining:         freeAfterFixed - budgetTotal - standardSpent,
-		FixedCosts:        fixedCosts,
-		Budgets:           monthData.Budgets,
-		StandardExpenses:  monthData.StandardExpenses,
-		Flash:             flash,
+		Month:            month,
+		MonthKey:         monthKey,
+		MonthLabel:       monthLabel(month),
+		MonthShort:       monthShort(month),
+		NextMonthLabel:   monthLabel(month.AddDate(0, 1, 0)),
+		Tab:              tab,
+		Income:           income,
+		FixedTotal:       fixedTotal,
+		FreeTotal:        freeAfterFixed,
+		BudgetTotal:      budgetTotal,
+		SpentTotal:       spentTotal,
+		StandardSpent:    standardSpent,
+		Remaining:        freeAfterFixed - spentTotal,
+		FixedCosts:       fixedCosts,
+		Budgets:          monthData.Budgets,
+		StandardExpenses: monthData.StandardExpenses,
+		Flash:            flash,
 	}
 }
 
@@ -111,7 +128,7 @@ func cloneBudgets(budgets []Budget) []Budget {
 
 func normalizeTab(tab string) string {
 	switch tab {
-	case "settings", "standard", "budgets", "analytics", "account":
+	case "settings", "analytics", "account":
 		return tab
 	default:
 		return "overview"

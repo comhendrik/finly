@@ -58,6 +58,8 @@ func (a *App) router() *gin.Engine {
 	router.POST("/budget/:id/expense", a.addBudgetExpense)
 	router.POST("/budget/:id/expense/:expenseID/delete", a.deleteBudgetExpense)
 	router.POST("/standard-expenses", a.addStandardExpense)
+	router.POST("/expenses/:id/delete", a.deleteExpense)
+	router.POST("/expenses/:id/category", a.updateExpenseCategory)
 	router.POST("/standard-expenses/:id/delete", a.deleteStandardExpense)
 	router.POST("/standard-expenses/:id/category", a.updateExpenseCategory)
 
