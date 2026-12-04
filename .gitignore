@@ -15,6 +15,7 @@ go.sum
 .env
 .env.*
 !.env.example
+docker-compose.local.yml
 
 # Logs and temporary files
 *.log

@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"regexp"
 	"strings"
 	"time"
 
@@ -13,6 +14,22 @@ func (a *App) saveSettings(c *gin.Context) {
 		return
 	}
 	values := c.Request.PostForm
+	deletedMappings := stringSet(values["delete_mapping_id"])
+	for _, key := range []string{"mapping_pattern", "new_mapping_pattern"} {
+		for index, pattern := range values[key] {
+			if key == "mapping_pattern" && index < len(values["mapping_id"]) && deletedMappings[values["mapping_id"][index]] {
+				continue
+			}
+			pattern = strings.TrimSpace(pattern)
+			if pattern == "" {
+				continue
+			}
+			if _, err := regexp.Compile("(?i)" + pattern); err != nil {
+				c.String(400, "Ungültiges Regex-Muster im API-Mapping.")
+				return
+			}
+		}
+	}
 
 	valueAt := func(key string, index int) string {
 		if index >= len(values[key]) {
@@ -23,7 +40,6 @@ func (a *App) saveSettings(c *gin.Context) {
 
 	deletedFixed := stringSet(values["delete_fixed_id"])
 	deletedBudgets := stringSet(values["delete_budget_id"])
-	deletedMappings := stringSet(values["delete_mapping_id"])
 	fixedIndexes := indexByID(values["fixed_id"])
 	budgetIndexes := indexByID(values["budget_id"])
 	mappingIndexes := indexByID(values["mapping_id"])
@@ -142,21 +158,15 @@ func updateAPIMappings(current []APIMapping, values map[string][]string, indexes
 		}
 		if index, exists := indexes[mapping.ID]; exists {
 			mapping.Category = valueAt("mapping_category", index)
-			mapping.Names = splitMappingNames(valueAt("mapping_names", index))
+			mapping.Names = []string{strings.TrimSpace(valueAt("mapping_pattern", index))}
 		}
 		appendMapping(mapping)
 	}
 	for i, category := range values["new_mapping_category"] {
-		appendMapping(APIMapping{ID: newID(), Category: category, Names: splitMappingNames(valueAt("new_mapping_names", i))})
+		appendMapping(APIMapping{ID: newID(), Category: category, Names: []string{strings.TrimSpace(valueAt("new_mapping_pattern", i))}})
 	}
 	updated, _ = normalizeAPIMappings(updated, false)
 	return updated
-}
-
-func splitMappingNames(raw string) []string {
-	return strings.FieldsFunc(raw, func(char rune) bool {
-		return char == '\n' || char == '\r' || char == ',' || char == ';'
-	})
 }
 
 func normalizeMappingNames(names []string) []string {
@@ -231,10 +241,10 @@ func updateBudgets(
 		if index, exists := indexes[budget.ID]; exists {
 			name := strings.TrimSpace(valueAt("budget_name", index))
 			amount := parseAmount(valueAt("budget_amount", index))
-			if name != "" && amount > 0 {
+			if name != "" && amount >= 0 {
 				budget.Name = name
 				budget.Amount = amount
-				budget.Category = strings.TrimSpace(valueAt("budget_category", index))
+				budget.Category = name
 			}
 		}
 		updated = append(updated, budget)
@@ -243,7 +253,7 @@ func updateBudgets(
 	for i, name := range values["new_budget_name"] {
 		name = strings.TrimSpace(name)
 		amount := parseAmount(valueAt("new_budget_amount", i))
-		if name == "" || amount <= 0 {
+		if name == "" || amount < 0 {
 			continue
 		}
 
@@ -251,7 +261,7 @@ func updateBudgets(
 			ID:       newID(),
 			Name:     name,
 			Amount:   amount,
-			Category: strings.TrimSpace(valueAt("new_budget_category", i)),
+			Category: name,
 			Expenses: []Expense{},
 		})
 	}

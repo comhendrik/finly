@@ -63,14 +63,16 @@ func (a *App) apiCreateExpense(c *gin.Context) {
 		Amount: amount, Date: request.Date, Category: request.Category, ApplyAPIMapping: true,
 	})
 	if err != nil {
-		if errors.Is(err, errBudgetNotFound) { c.JSON(http.StatusNotFound, gin.H{"error": "budget not found for this month"}); return }
+		if errors.Is(err, errBudgetNotFound) { c.JSON(http.StatusNotFound, gin.H{"error": "category not found for this month"}); return }
 		if errors.Is(err, errInvalidExpense) { c.JSON(http.StatusBadRequest, gin.H{"error": "invalid month or expense data"}); return }
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save expense"})
 		return
 	}
-	kind := "standard"
-	if budgetID != "" { kind = "budget" }
-	c.JSON(http.StatusCreated, gin.H{"id": expense.ID, "month": month, "type": kind, "expense": expense})
+	typeName := "standard"
+	if expense.Category != "" {
+		typeName = "category"
+	}
+	c.JSON(http.StatusCreated, gin.H{"id": expense.ID, "month": month, "type": typeName, "expense": expense})
 }
 
 func (a *App) createAPIKey(c *gin.Context) {
