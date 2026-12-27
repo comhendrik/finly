@@ -12,8 +12,13 @@ func (a *App) router() *gin.Engine {
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery(), a.authMiddleware())
 	router.SetFuncMap(template.FuncMap{
-		"money": func(value float64) string {
-			return fmt.Sprintf("%.2f", value)
+		"money":       germanMoney,
+		"germanDate":  germanDate,
+		"percentText": func(value float64) string { return strings.Replace(fmt.Sprintf("%.1f", value), ".", ",", 1) },
+		// Number inputs need a decimal point and no separators.
+		"inputAmount": func(value float64) string { return fmt.Sprintf("%.2f", value) },
+		"expenseForm": func(expense Expense, category string, budgets []Budget) expenseForm {
+			return expenseForm{expense, category, budgets}
 		},
 		"percent": func(spent, budget float64) int {
 			if budget <= 0 {
@@ -56,9 +61,8 @@ func (a *App) router() *gin.Engine {
 	router.POST("/budget/:id/expense/:expenseID/delete", a.deleteBudgetExpense)
 	router.POST("/standard-expenses", a.addStandardExpense)
 	router.POST("/expenses/:id/delete", a.deleteExpense)
-	router.POST("/expenses/:id/category", a.updateExpenseCategory)
+	router.POST("/expenses/:id", a.updateExpense)
 	router.POST("/standard-expenses/:id/delete", a.deleteStandardExpense)
-	router.POST("/standard-expenses/:id/category", a.updateExpenseCategory)
 
 	return router
 }

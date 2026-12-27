@@ -36,7 +36,15 @@ type Page struct {
 	AccountError                                            string
 	AccountNotice                                           string
 	Appearance                                              domain.Appearance
+	Today                                                   string
 	Themes, Accents                                         []services.Choice
+}
+
+// expenseForm is the data of the template that edits one expense.
+type expenseForm struct {
+	Expense  Expense
+	Category string
+	Budgets  []Budget
 }
 
 type App struct {

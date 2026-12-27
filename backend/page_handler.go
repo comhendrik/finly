@@ -57,6 +57,7 @@ func (a *App) home(c *gin.Context) {
 
 	page := buildPage(month, monthKey, monthData, income, fixedCosts, c.Query("tab"), c.Query("saved"))
 	page.APIMappings = apiMappings
+	page.Today = time.Now().Format("2006-01-02")
 	page.Appearance, page.Themes, page.Accents = appearance, services.Themes, services.Accents
 	a.authMu.RLock()
 	page.APIKeyConfigured = a.apiKeyHash != ""

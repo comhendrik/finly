@@ -1,1 +1,8 @@
-{{define "appearance-head"}}<meta name="theme-color" content="#ffffff"><script src="/static/theme.js?v=1"></script><link rel="stylesheet" href="/static/app.css?v=appearance-1">{{end}}
+{{define "appearance-head"}}<meta name="theme-color" content="#ffffff"><script src="/static/theme.js?v=1"></script><link rel="stylesheet" href="/static/app.css?v=expense-edit-2">{{end}}
+{{define "expenseActions"}}<form class="expense-edit-form" action="/expenses/{{.Expense.ID}}" method="post"><input type="hidden" name="tab" value="overview">
+<input name="name" value="{{.Expense.Name}}" aria-label="Bezeichnung" required>
+<div class="settings-input compact"><input name="amount" type="number" min="0.01" step="0.01" value="{{inputAmount .Expense.Amount}}" aria-label="Betrag" required><span>€</span></div>
+<input name="date" type="date" value="{{.Expense.Date}}" aria-label="Datum" required>
+<select name="category" aria-label="Kategorie"><option value="">Ohne Kategorie</option>{{range .Budgets}}{{$name := .Category}}{{if eq $name ""}}{{$name = .Name}}{{end}}<option value="{{$name}}"{{if eq $name $.Category}} selected{{end}}>{{$name}}</option>{{end}}</select>
+<button class="expense-save-button" type="submit"><i data-lucide="check"></i><span>Speichern</span></button></form>
+<form class="expense-delete-form" action="/expenses/{{.Expense.ID}}/delete" method="post" onsubmit="return confirm('Diese Ausgabe löschen?')"><input type="hidden" name="tab" value="overview"><button class="expense-delete-button" type="submit"><i data-lucide="trash-2"></i><span>Löschen</span></button></form>{{end}}

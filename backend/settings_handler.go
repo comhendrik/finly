@@ -87,8 +87,8 @@ func (a *App) setActiveMonth(c *gin.Context) {
 			target.Income, target.FixedCosts = a.defaultsForMonthLocked(rawMonth)
 			target.FixedCosts = append([]FixedCost{}, source.FixedCosts...)
 			target.Initialized = true
-			if target.Budgets == nil {
-				target.Budgets = []Budget{}
+			if len(target.Budgets) == 0 {
+				target.Budgets = withoutExpenses(source.Budgets)
 			}
 			if target.StandardExpenses == nil {
 				target.StandardExpenses = []Expense{}
@@ -110,6 +110,16 @@ func (a *App) setActiveMonth(c *gin.Context) {
 	}
 	a.mu.Unlock()
 	c.Redirect(303, "/?tab=settings&saved=Aktiver+Monat+geändert")
+}
+
+// withoutExpenses copies categories with their limits for a new month.
+func withoutExpenses(budgets []Budget) []Budget {
+	copied := make([]Budget, len(budgets))
+	for i, budget := range budgets {
+		budget.Expenses = []Expense{}
+		copied[i] = budget
+	}
+	return copied
 }
 
 func (a *App) deleteMonthData(c *gin.Context) {
