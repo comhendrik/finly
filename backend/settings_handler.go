@@ -1,10 +1,12 @@
 package backend
 
 import (
+	"net/http"
 	"regexp"
 	"strings"
 	"time"
 
+	"finly/backend/services"
 	"github.com/gin-gonic/gin"
 )
 
@@ -77,39 +79,43 @@ func (a *App) setActiveMonth(c *gin.Context) {
 		return
 	}
 	a.mu.Lock()
-	previous := normalizeActiveMonth(a.data.ActiveMonth)
-	previousActiveMonth := a.data.ActiveMonth
-	previousTarget, targetExisted := a.data.Months[rawMonth]
-	if rawMonth != previous {
-		target := a.data.Months[rawMonth]
-		if !target.Initialized {
-			_, source := a.monthDataLocked(previous)
-			target.Income, target.FixedCosts = a.defaultsForMonthLocked(rawMonth)
-			target.FixedCosts = append([]FixedCost{}, source.FixedCosts...)
-			target.Initialized = true
-			if len(target.Budgets) == 0 {
-				target.Budgets = withoutExpenses(source.Budgets)
-			}
-			if target.StandardExpenses == nil {
-				target.StandardExpenses = []Expense{}
-			}
-			a.data.Months[rawMonth] = target
-		}
-	}
-	a.data.ActiveMonth = rawMonth
-	if err := a.saveLocked(); err != nil {
-		a.data.ActiveMonth = previousActiveMonth
-		if targetExisted {
-			a.data.Months[rawMonth] = previousTarget
-		} else {
-			delete(a.data.Months, rawMonth)
-		}
+	current := normalizeActiveMonth(a.data.ActiveMonth)
+	_, data := a.monthDataLocked(current)
+	if rawMonth > current && c.PostForm("skip_closing") != "yes" && services.NeedsClosing(data, services.Carryover(a.data, current)) {
 		a.mu.Unlock()
+		c.Redirect(http.StatusSeeOther, "/?tab=closing&next="+rawMonth)
+		return
+	}
+	a.activateMonthLocked(rawMonth)
+	err = a.saveLocked()
+	a.mu.Unlock()
+	if err != nil {
 		c.String(500, "could not save active month")
 		return
 	}
-	a.mu.Unlock()
 	c.Redirect(303, "/?tab=settings&saved=Aktiver+Monat+geändert")
+}
+
+// activateMonthLocked switches the active month. A new month starts with the
+// income, fixed costs and categories of the previous one. The caller must hold
+// a.mu and save; every request loads the state again, so a failed save needs no
+// rollback.
+func (a *App) activateMonthLocked(monthKey string) {
+	previous := normalizeActiveMonth(a.data.ActiveMonth)
+	if target := a.data.Months[monthKey]; monthKey != previous && !target.Initialized {
+		_, source := a.monthDataLocked(previous)
+		target.Income, _ = a.defaultsForMonthLocked(monthKey)
+		target.FixedCosts = append([]FixedCost{}, source.FixedCosts...)
+		target.Initialized = true
+		if len(target.Budgets) == 0 {
+			target.Budgets = withoutExpenses(source.Budgets)
+		}
+		if target.StandardExpenses == nil {
+			target.StandardExpenses = []Expense{}
+		}
+		a.data.Months[monthKey] = target
+	}
+	a.data.ActiveMonth = monthKey
 }
 
 // withoutExpenses copies categories with their limits for a new month.

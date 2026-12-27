@@ -2,7 +2,6 @@ package backend
 
 import (
 	"net/http"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -52,10 +51,11 @@ func (a *App) home(c *gin.Context) {
 	}
 	monthData.StandardExpenses = uncategorized
 	appearance := services.ReadAppearance(a.data.Appearance)
+	carryover := services.Carryover(a.data, monthKey)
 	apiMappings := append([]APIMapping{}, a.data.APIMappings...)
 	a.mu.Unlock()
 
-	page := buildPage(month, monthKey, monthData, income, fixedCosts, c.Query("tab"), c.Query("saved"))
+	page := buildPage(month, monthKey, monthData, income, carryover, fixedCosts, c.Query("tab"), c.Query("saved"))
 	page.APIMappings = apiMappings
 	page.Today = time.Now().Format("2006-01-02")
 	page.Appearance, page.Themes, page.Accents = appearance, services.Themes, services.Accents
@@ -71,16 +71,27 @@ func (a *App) home(c *gin.Context) {
 	page.AnalyticsYear = selectedYear(c.Query("analytics_year"), month.Year())
 	page.AnalyticsLabel = analyticsLabel(page.AnalyticsPeriod, page.AnalyticsMonth, page.AnalyticsYear)
 
-	if page.Tab == "analytics" {
+	switch page.Tab {
+	case "analytics":
 		selectedMonth := parseMonth(page.AnalyticsMonth)
 		selectedYear, _ := strconv.Atoi(page.AnalyticsYear)
-		page.Analytics, page.AnalyticsTotal = a.categoryMetrics(page.AnalyticsPeriod, selectedMonth, selectedYear)
+		page.Statistics = services.BuildStatistics(a.allMonths(), page.AnalyticsPeriod, selectedMonth, selectedYear, month, time.Now())
+		page.Charts = services.ChartData{Points: page.Statistics.Points, Series: page.Statistics.Series, Daily: page.Statistics.Daily}
+		if page.Charts.Daily != nil {
+			page.Charts.Month = page.AnalyticsMonth
+		}
+	case "closing":
+		page.Closing = a.closingPage(c.Query("next"))
+		if page.Closing == nil {
+			c.Redirect(http.StatusSeeOther, "/?tab=settings")
+			return
+		}
 	}
 
 	c.HTML(http.StatusOK, "index.html", page)
 }
 
-func buildPage(month time.Time, monthKey string, monthData MonthData, income float64, fixedCosts []FixedCost, tab, flash string) Page {
+func buildPage(month time.Time, monthKey string, monthData MonthData, income, carryover float64, fixedCosts []FixedCost, tab, flash string) Page {
 	tab = normalizeTab(tab)
 	var fixedTotal, budgetTotal, budgetExpenses, standardSpent float64
 
@@ -97,7 +108,7 @@ func buildPage(month time.Time, monthKey string, monthData MonthData, income flo
 		standardSpent += expense.Amount
 	}
 
-	freeAfterFixed := income - fixedTotal
+	freeAfterFixed := income + carryover - fixedTotal
 	spentTotal := budgetExpenses + standardSpent
 
 	return Page{
@@ -113,7 +124,8 @@ func buildPage(month time.Time, monthKey string, monthData MonthData, income flo
 		BudgetTotal:      budgetTotal,
 		SpentTotal:       spentTotal,
 		StandardSpent:    standardSpent,
-		Remaining:        freeAfterFixed - spentTotal,
+		Carryover:        carryover,
+		Remaining:        services.Cents(freeAfterFixed - spentTotal),
 		FixedCosts:       fixedCosts,
 		Budgets:          monthData.Budgets,
 		StandardExpenses: monthData.StandardExpenses,
@@ -132,7 +144,7 @@ func cloneBudgets(budgets []Budget) []Budget {
 
 func normalizeTab(tab string) string {
 	switch tab {
-	case "settings", "analytics", "account":
+	case "settings", "analytics", "account", "closing":
 		return tab
 	default:
 		return "overview"
@@ -155,10 +167,10 @@ func (a *App) redirectAfterSave(c *gin.Context) {
 
 func analyticsPeriod(raw string) string {
 	switch raw {
-	case "year", "all":
+	case "month", "year", "all":
 		return raw
 	default:
-		return "month"
+		return "recent"
 	}
 }
 
@@ -183,86 +195,10 @@ func analyticsLabel(period, month, year string) string {
 		return year
 	case "all":
 		return "Gesamter Zeitraum"
-	default:
-		return monthLabel(parseMonth(month))
-	}
-}
-
-func (a *App) categoryMetrics(period string, selectedMonth time.Time, year int) ([]CategoryMetric, float64) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	totals := make(map[string]float64)
-	addAmount := func(category string, amount float64, fallback string) {
-		if amount <= 0 {
-			return
-		}
-		category = categoryOr(category, fallback)
-		totals[category] += amount
-	}
-
-	for key, month := range a.data.Months {
-		date, err := time.Parse("2006-01", key)
-		if err != nil || !inAnalyticsRange(period, key, date, selectedMonth, year) {
-			continue
-		}
-
-		fixedCosts := month.FixedCosts
-		if !month.Initialized {
-			_, fixedCosts = a.defaultsForMonthLocked(key)
-		}
-		for _, fixed := range fixedCosts {
-			addAmount("Fixkosten", fixed.Amount, "Fixkosten")
-		}
-
-		for _, budget := range month.Budgets {
-			fallback := categoryOr(budget.Category, budget.Name)
-			for _, expense := range budget.Expenses {
-				addAmount(expense.Category, expense.Amount, fallback)
-			}
-		}
-		for _, expense := range month.StandardExpenses {
-			addAmount(expense.Category, expense.Amount, "Allgemein")
-		}
-	}
-
-	// Include legacy fixed costs when the selected month has no saved snapshot.
-	if period == "month" {
-		key := selectedMonth.Format("2006-01")
-		if _, exists := a.data.Months[key]; !exists {
-			_, fixedCosts := a.defaultsForMonthLocked(key)
-			for _, fixed := range fixedCosts {
-				addAmount("Fixkosten", fixed.Amount, "Fixkosten")
-			}
-		}
-	}
-
-	metrics := make([]CategoryMetric, 0, len(totals))
-	var total float64
-	for name, amount := range totals {
-		total += amount
-		metrics = append(metrics, CategoryMetric{Name: name, Amount: amount})
-	}
-	for i := range metrics {
-		if total > 0 {
-			metrics[i].Percent = metrics[i].Amount / total * 100
-		}
-	}
-	sort.Slice(metrics, func(i, j int) bool {
-		return metrics[i].Amount > metrics[j].Amount
-	})
-
-	return metrics, total
-}
-
-func inAnalyticsRange(period, monthKey string, date, selectedMonth time.Time, year int) bool {
-	switch period {
 	case "month":
-		return monthKey == selectedMonth.Format("2006-01")
-	case "year":
-		return date.Year() == year
+		return monthLabel(parseMonth(month))
 	default:
-		return true
+		return "Letzte 12 Monate"
 	}
 }
 

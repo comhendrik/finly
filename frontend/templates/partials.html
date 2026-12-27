@@ -1,4 +1,4 @@
-{{define "appearance-head"}}<meta name="theme-color" content="#ffffff"><script src="/static/theme.js?v=1"></script><link rel="stylesheet" href="/static/app.css?v=expense-edit-2">{{end}}
+{{define "appearance-head"}}<meta name="theme-color" content="#ffffff"><script src="/static/theme.js?v=1"></script><link rel="stylesheet" href="/static/app.css?v=statistics-1">{{end}}
 {{define "expenseActions"}}<form class="expense-edit-form" action="/expenses/{{.Expense.ID}}" method="post"><input type="hidden" name="tab" value="overview">
 <input name="name" value="{{.Expense.Name}}" aria-label="Bezeichnung" required>
 <div class="settings-input compact"><input name="amount" type="number" min="0.01" step="0.01" value="{{inputAmount .Expense.Amount}}" aria-label="Betrag" required><span>€</span></div>

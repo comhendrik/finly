@@ -35,6 +35,15 @@ type MonthData struct {
 	Income           float64     `json:"income"`
 	FixedCosts       []FixedCost `json:"fixed_costs"`
 	Initialized      bool        `json:"initialized"`
+	// Closing is set once the month was closed.
+	Closing *MonthClosing `json:"closing,omitempty"`
+}
+
+// MonthClosing records what was left of a month and what happened to it.
+type MonthClosing struct {
+	Amount    float64 `json:"amount"`
+	Action    string  `json:"action"`
+	NextMonth string  `json:"next_month"`
 }
 
 type Store struct {
@@ -59,10 +68,4 @@ type AuthConfig struct {
 	JWTSecret       string `json:"jwt_secret"`
 	APIKeyHash      string `json:"api_key_hash,omitempty"`
 	APIKeyCreatedAt string `json:"api_key_created_at,omitempty"`
-}
-
-type CategoryMetric struct {
-	Name    string
-	Amount  float64
-	Percent float64
 }

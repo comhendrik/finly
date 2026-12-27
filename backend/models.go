@@ -14,21 +14,23 @@ type Expense = domain.Expense
 type Budget = domain.Budget
 type APIMapping = domain.APIMapping
 type MonthData = domain.MonthData
+type MonthClosing = domain.MonthClosing
 type Store = domain.Store
 type AuthConfig = domain.AuthConfig
-type CategoryMetric = domain.CategoryMetric
 
 type Page struct {
 	Month                                                   time.Time
 	MonthKey, MonthLabel, MonthShort, NextMonthLabel, Tab   string
 	AnalyticsPeriod, AnalyticsLabel, AnalyticsMonth, AnalyticsYear string
 	Income, FixedTotal, FreeTotal, BudgetTotal              float64
-	SpentTotal, StandardSpent, Remaining, AnalyticsTotal    float64
+	SpentTotal, StandardSpent, Remaining, Carryover         float64
 	FixedCosts                                              []FixedCost
 	Budgets                                                 []Budget
 	StandardExpenses                                        []Expense
 	APIMappings                                             []APIMapping
-	Analytics                                               []CategoryMetric
+	Statistics                                              services.Statistics
+	Charts                                                  services.ChartData
+	Closing                                                 *closingPage
 	Flash                                                   string
 	APIKeyConfigured                                        bool
 	APIKeyCreatedAt                                         string
@@ -38,6 +40,16 @@ type Page struct {
 	Appearance                                              domain.Appearance
 	Today                                                   string
 	Themes, Accents                                         []services.Choice
+}
+
+// closingPage shows the balance of the active month before the next one starts.
+type closingPage struct {
+	NextKey       string
+	Remaining     float64
+	Budgets       []services.BudgetStat
+	Uncategorized []Expense
+	Choices       []services.Choice
+	Selected      string
 }
 
 // expenseForm is the data of the template that edits one expense.

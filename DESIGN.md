@@ -64,7 +64,8 @@ Die Desktop-App verwendet eine weiße, horizontale Navigationsleiste am oberen R
 Die wichtigsten Seitenmuster sind:
 
 1. **Übersicht:** Kennzahlen, Fixkosten und Ausgaben beziehungsweise Kategorien.
-2. **Auswertung:** Zeitraumfilter, Summen und kategorisierte Fortschrittsanzeigen.
+2. **Statistik:** Zeitraumfilter, Kennzahlen und Diagramme. Jedes Diagramm hat eine Tabellenansicht. Einzelne Datenreihen tragen die Grundfarbe; nur mehrere Kategorien nebeneinander verwenden die festen Farben `--chart-1` bis `--chart-6`, deren Reihenfolge für Farbfehlsichtige geprüft ist.
+   - **Monatsabschluss:** eine schmale Spalte mit Bilanz, Budgets, offenen Ausgaben und einer Entscheidung.
 3. **Einstellungen:** gestapelte Karten für Darstellung, Monat, Einkommen, Fixkosten, Kategorien und API-Mappings.
 4. **Konto:** Kontozusammenfassung und eigenständige Karten für Zugang, Schlüssel und Datenverwaltung.
 5. **Anmeldung:** zentrierte, schmale Formularfläche ohne die Hauptnavigation.

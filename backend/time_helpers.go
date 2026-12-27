@@ -23,6 +23,15 @@ func monthLabel(month time.Time) string {
 	return fmt.Sprintf("%s %d", names[month.Month()-1], month.Year())
 }
 
+// periodLabel names a month key such as "2026-01"; a plain year stays as it is.
+func periodLabel(key string) string {
+	month, err := time.Parse("2006-01", key)
+	if err != nil {
+		return key
+	}
+	return monthLabel(month)
+}
+
 func monthShort(month time.Time) string {
 	names := []string{
 		"Jan", "Feb", "Mär", "Apr", "Mai", "Jun",

@@ -98,7 +98,7 @@ func DecodeDataExport(reader io.Reader) (DataExport, error) {
 		if !exists {
 			return DataExport{}, fmt.Errorf("Monat %s fehlt in der Datei", key)
 		}
-		if err := validateMonth(monthData); err != nil {
+		if err := validateMonth(key, monthData); err != nil {
 			return DataExport{}, fmt.Errorf("Monat %s: %w", key, err)
 		}
 		monthData.Initialized = true
@@ -127,7 +127,10 @@ func ApplyDataExport(state *domain.Store, data DataExport) {
 	}
 }
 
-func validateMonth(data domain.MonthData) error {
+func validateMonth(key string, data domain.MonthData) error {
+	if !validClosing(key, data.Closing) {
+		return errors.New("ungültiger Monatsabschluss")
+	}
 	if data.Income < 0 {
 		return errors.New("Einkommen darf nicht negativ sein")
 	}

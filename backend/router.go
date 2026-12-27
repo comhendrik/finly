@@ -3,6 +3,7 @@ package backend
 import (
 	"fmt"
 	"html/template"
+	"math"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -14,6 +15,9 @@ func (a *App) router() *gin.Engine {
 	router.SetFuncMap(template.FuncMap{
 		"money":       germanMoney,
 		"germanDate":  germanDate,
+		"periodLabel": periodLabel,
+		"abs":         math.Abs,
+		"add1":        func(index int) int { return index + 1 },
 		"percentText": func(value float64) string { return strings.Replace(fmt.Sprintf("%.1f", value), ".", ",", 1) },
 		// Number inputs need a decimal point and no separators.
 		"inputAmount": func(value float64) string { return fmt.Sprintf("%.2f", value) },
@@ -55,6 +59,7 @@ func (a *App) router() *gin.Engine {
 	router.POST("/settings", a.saveSettings)
 	router.POST("/settings/appearance", a.saveAppearance)
 	router.POST("/settings/active-month", a.setActiveMonth)
+	router.POST("/month/close", a.closeMonth)
 	router.POST("/settings/month/delete", a.deleteMonthData)
 
 	router.POST("/budget/:id/expense", a.addBudgetExpense)

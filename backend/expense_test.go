@@ -74,7 +74,7 @@ func TestExpensesAndCategoriesAcrossMonths(t *testing.T) {
 		t.Fatal("overview shows wrong categories or amounts")
 	}
 
-	if _, _, body := request(t, client, "GET", base+"/?tab=analytics", nil); !strings.Contains(body, "1.241,50 €") || !strings.Contains(body, "100,0 %") || !strings.Contains(body, `style="width: 100.0%"`) {
+	if _, _, body := request(t, client, "GET", base+"/?tab=analytics&analytics_period=month", nil); !strings.Contains(body, "1.241,50 €") || !strings.Contains(body, "100,0 %") || !strings.Contains(body, `style="width: 100.0%"`) {
 		t.Fatal("analytics shows wrong numbers")
 	}
 	if _, _, body := request(t, client, "GET", base+"/?tab=settings", nil); !strings.Contains(body, `value="2500.00"`) {
@@ -88,7 +88,7 @@ func TestExpensesAndCategoriesAcrossMonths(t *testing.T) {
 	}
 
 	// A new month starts with the categories but without expenses.
-	post(200, "/settings/active-month", url.Values{"active_month": {"2026-02"}})
+	post(200, "/settings/active-month", url.Values{"active_month": {"2026-02"}, "skip_closing": {"yes"}})
 	february := month("2026-02")
 	if len(february.Budgets) != 2 || february.Budgets[0].Name != "Lebensmittel" || february.Budgets[0].Amount != 300 || len(february.Budgets[0].Expenses) != 0 || len(february.StandardExpenses) != 0 {
 		t.Fatalf("categories not carried over: %+v", february)
