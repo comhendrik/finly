@@ -77,14 +77,8 @@ func (a *App) apiCreateExpense(c *gin.Context) {
 
 func (a *App) createAPIKey(c *gin.Context) {
 	a.authMu.RLock()
-	passwordHash, username := a.authPasswordHash, a.authUsername
+	username := a.authUsername
 	a.authMu.RUnlock()
-	password := c.PostForm("password")
-	if len(password) > 1024 || !verifyPassword(password, passwordHash) {
-		c.Header("Cache-Control", "no-store")
-		c.HTML(http.StatusUnauthorized, "api_key_error.html", gin.H{"Error": "Passwort falsch. Der API-Key wurde nicht geändert."})
-		return
-	}
 	token, hash, err := a.signJWT(username, time.Now())
 	if err != nil { c.String(http.StatusInternalServerError, "API-Key konnte nicht erstellt werden."); return }
 	createdAt := time.Now().UTC().Format(time.RFC3339)
@@ -96,15 +90,6 @@ func (a *App) createAPIKey(c *gin.Context) {
 }
 
 func (a *App) revokeAPIKey(c *gin.Context) {
-	a.authMu.RLock()
-	passwordHash := a.authPasswordHash
-	a.authMu.RUnlock()
-	password := c.PostForm("password")
-	if len(password) > 1024 || !verifyPassword(password, passwordHash) {
-		c.Header("Cache-Control", "no-store")
-		c.HTML(http.StatusUnauthorized, "api_key_error.html", gin.H{"Error": "Passwort falsch. Der API-Key wurde nicht entfernt."})
-		return
-	}
 	if err := a.storeAPIKey("", ""); err != nil { c.String(http.StatusInternalServerError, "API-Key konnte nicht entfernt werden."); return }
 	c.Redirect(http.StatusSeeOther, "/?tab=settings&saved=API-Key+entfernt")
 }

@@ -43,15 +43,12 @@ type App struct {
 	db       *sql.DB
 	data     Store
 	currentTenant string
-	legacyData Store
-	legacyAvailable bool
 	authUsername     string
-	authPasswordHash string
-	sessionSecret    []byte
 	jwtSecret        []byte
 	apiKeyHash       string
 	apiKeyCreatedAt  string
 	secureCookie    bool
+	oidc            *oidcClient
 }
 
 func NewApp(db *sql.DB) *App {

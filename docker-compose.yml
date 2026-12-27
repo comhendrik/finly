@@ -8,6 +8,10 @@ services:
       ADDR: :8080
       DATABASE_URL: postgres://${POSTGRES_USER:-finly}:${POSTGRES_PASSWORD:-finly-local-change-me}@db:5432/${POSTGRES_DB:-finly}?sslmode=disable
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
     depends_on:
       db:
         condition: service_healthy

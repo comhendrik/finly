@@ -49,8 +49,6 @@ type Store struct {
 
 type AuthConfig struct {
 	Username        string `json:"username"`
-	PasswordHash    string `json:"password_hash"`
-	SessionKey      string `json:"session_key"`
 	JWTSecret       string `json:"jwt_secret"`
 	APIKeyHash      string `json:"api_key_hash,omitempty"`
 	APIKeyCreatedAt string `json:"api_key_created_at,omitempty"`

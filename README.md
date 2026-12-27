@@ -4,7 +4,13 @@ Finly ist eine lokal betriebene Web-App für die monatliche Budgetplanung. Einko
 
 ## Start mit Docker Compose
 
-Über **Konto erstellen** kann jeder Benutzer ein eigenes Finly-Konto anlegen. Benutzername und Passwort sind pro Konto eindeutig; Monatsbudgets und Ausgaben werden getrennt gespeichert. Passwörter müssen mindestens 12 Zeichen haben. Lokal ist `COOKIE_SECURE=false` nötig, weil `localhost:8080` ohne TLS läuft.
+Die Anmeldung läuft ausschließlich über [Pocket ID](https://pocket-id.org). Lege dort zuerst einen eigenen Client für Finly an:
+
+1. Vertraulicher Client (mit Client-Secret), PKCE aktiviert.
+2. Callback-URL exakt `http://localhost:8080/auth/callback`, für eine veröffentlichte Instanz `https://<deine-domain>/auth/callback`.
+3. Die Benutzergruppen eintragen, die Finly nutzen dürfen. Finly prüft Gruppen nicht selbst; wen Pocket ID durchlässt, der bekommt ein Konto.
+
+Kopiere `.env.example` nach `.env` und trage Issuer-URL, Client-ID, Client-Secret und Callback-URL ein. Ohne diese Werte startet Finly nicht. Lokal ist `COOKIE_SECURE=false` nötig, weil `localhost:8080` ohne TLS läuft.
 
 ```sh
 docker compose up --build -d
@@ -14,7 +20,41 @@ Danach ist Finly unter [http://localhost:8080](http://localhost:8080) erreichbar
 
 Vorhandene `data/finly.json`-Dateien werden beim Start nicht eingelesen. Daten werden ausschließlich über **Konto → Daten importieren** aus einem benutzerunabhängigen Finly-JSON-Export übernommen. Im Konto-Menü kannst du auch einen Export für eine inklusive Von-bis-Monatsspanne erstellen. Setze für einen veröffentlichten Dienst `POSTGRES_PASSWORD` in einer privaten `.env`-Datei auf ein starkes Passwort. Die Compose-Standardwerte sind nur für lokale Entwicklung geeignet.
 
-Unter **Konto** kannst du dein Passwort ändern, dein Konto samt zugehörigen Finanzdaten löschen oder einen JSON-Export in ein anderes Finly-Konto importieren. Im Export sind keine Kontodaten enthalten; beim Import werden nur die Monate aus der Datei ersetzt. Die auswählbare Exportspanne umfasst höchstens 240 Monate.
+Unter **Konto** kannst du dein Konto samt zugehörigen Finanzdaten löschen oder einen JSON-Export in ein anderes Finly-Konto importieren. Im Export sind keine Kontodaten enthalten; beim Import werden nur die Monate aus der Datei ersetzt. Die auswählbare Exportspanne umfasst höchstens 240 Monate.
+
+### Lokaler Start mit Go, ohne Docker Compose
+
+Du brauchst Go 1.26 und eine PostgreSQL-Datenbank. Lege sie einmalig als einzelnen Container an:
+
+```sh
+docker run -d --name finly-dev-db -p 127.0.0.1:5433:5432 \
+  -e POSTGRES_USER=finly -e POSTGRES_PASSWORD=finly-local -e POSTGRES_DB=finly \
+  -v finly_dev_data:/var/lib/postgresql/data postgres:17-alpine
+```
+
+Mit einer ausgefüllten `.env` (siehe oben) startest du Finly danach aus dem Projektverzeichnis:
+
+```sh
+docker start finly-dev-db
+go run ./backend/cmd/finly
+```
+
+Finly liest `.env` selbst ein; bereits gesetzte Umgebungsvariablen haben Vorrang. Für eine andere Datenbank passt du `DATABASE_URL` an.
+
+### Datenbank neu aufsetzen
+
+Datenbanken aus der Zeit vor Pocket ID werden nicht übernommen; Finly bricht damit beim Start ab. Setze sie zurück. **Das löscht alle bisherigen Finly-Daten:**
+
+```sh
+docker compose down -v
+docker compose up --build -d
+```
+
+### Anmeldung und Sitzung
+
+Bei der ersten Anmeldung legt Finly ein leeres Konto an, benannt nach dem Pocket-ID-Benutzernamen. Die Zuordnung erfolgt über die feste Pocket-ID-Kennung, spätere Umbenennungen sind unproblematisch.
+
+Eine Sitzung gilt 12 Stunden und wird beim Abmelden auf dem Server widerrufen. Die Sitzung bei Pocket ID bleibt bestehen.
 
 ## Deployment auf Railway
 
@@ -22,18 +62,18 @@ Das Repository enthält eine `railway.json`-Konfiguration und nutzt den vorhande
 
 1. Erstelle in Railway ein Projekt und füge das Repository als App-Service hinzu.
 2. Füge dem Projekt einen PostgreSQL-Service hinzu.
-3. Setze im App-Service die Variablen `DATABASE_URL=${{Postgres.DATABASE_URL}}` und `COOKIE_SECURE=true`. Passe `Postgres` im Verweis an den tatsächlichen Namen deines Datenbank-Services an. Railway stellt die Datenbankverbindungsvariablen bereit und empfiehlt die private `DATABASE_URL` für Verbindungen innerhalb des Projekts ([PostgreSQL auf Railway](https://docs.railway.com/databases/postgresql)).
+3. Setze im App-Service die Variablen `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `COOKIE_SECURE=true` sowie `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` und `OIDC_REDIRECT_URI`. Passe `Postgres` im Verweis an den tatsächlichen Namen deines Datenbank-Services an. Railway stellt die Datenbankverbindungsvariablen bereit und empfiehlt die private `DATABASE_URL` für Verbindungen innerhalb des Projekts ([PostgreSQL auf Railway](https://docs.railway.com/databases/postgresql)).
 4. Deploye den App-Service und erzeuge in dessen Networking-Einstellungen eine öffentliche Domain.
 
 Railway startet den Build automatisch aus dem Dockerfile. PostgreSQL wird als eigener Railway-Service betrieben; ein lokales Compose-Volume wird dafür nicht verwendet. Sichere die Datenbank regelmäßig über Railways Datenbank-Backup-Funktionen oder einen separaten `pg_dump`-Prozess.
 
 ### Veröffentlichung im Internet
 
-Jeder kann sich selbst registrieren. Für eine Veröffentlichung außerhalb von Railway betreibst du Finly hinter einem Reverse Proxy mit gültigem TLS-Zertifikat (zum Beispiel Caddy oder nginx), leitest nur HTTPS an den Server-Container weiter und setzt `COOKIE_SECURE=true` in der Compose-Umgebung (etwa in einer privaten `.env`-Datei). Öffne Port 8080 nicht direkt ins Internet. Verwende ein starkes, einzigartiges Passwort und sichere PostgreSQL regelmäßig. Der Anmeldeschutz begrenzt Fehlversuche pro IP-Adresse.
+Wer sich anmelden darf, legst du in Pocket ID fest. Für eine Veröffentlichung außerhalb von Railway betreibst du Finly hinter einem Reverse Proxy mit gültigem TLS-Zertifikat (zum Beispiel Caddy oder nginx), leitest nur HTTPS an den Server-Container weiter und setzt `COOKIE_SECURE=true` in der Compose-Umgebung (etwa in einer privaten `.env`-Datei). Öffne Port 8080 nicht direkt ins Internet. Sichere PostgreSQL regelmäßig.
 
 ### API zum Erfassen von Ausgaben
 
-Unter **Einstellungen → API-Zugriff** kannst du mit erneut eingegebenem Finly-Passwort einen API-Key erstellen. Er wird als JWT Bearer-Token genau einmal angezeigt, gilt ein Jahr und kann dort erneuert oder widerrufen werden. Finly speichert nur den Token-Hash. Sende den Token im `Authorization: Bearer <token>`-Header.
+Die API braucht keine Pocket-ID-Anmeldung, aber immer einen API-Key. Unter **Konto → API-Zugriff** kannst du ihn erstellen. Er wird als JWT Bearer-Token genau einmal angezeigt, gilt ein Jahr und kann dort erneuert oder widerrufen werden. Finly speichert nur den Token-Hash. Sende den Token im `Authorization: Bearer <token>`-Header.
 
 Die öffentliche API hat derzeit genau einen Endpunkt:
 
@@ -93,7 +133,7 @@ Fehlerantworten sind JSON mit einem `error`-Feld:
 
 Der API-Key kann nur Ausgaben hinzufügen. Es gibt keine API-Endpunkte zum Lesen, Ändern oder Löschen von Daten oder zum Verwalten von Budgets. Die API-Key-Erstellung und der Widerruf sind geschützte Formulare in der Weboberfläche, keine öffentlichen API-Endpunkte. Bei Veröffentlichung verwende für API-Aufrufe ausschließlich HTTPS und halte den Bearer-Token geheim.
 
-Die Anmeldung ersetzt keine TLS-Terminierung, Firewall, sichere Host-Konfiguration oder Backups. Die Anwendung hat keinen Passwort-Reset. Ein vergessenes Passwort muss durch eine administrative Änderung des Passwort-Hashes in den PostgreSQL-Datensätzen für den betreffenden Benutzer zurückgesetzt werden.
+Die Anmeldung ersetzt keine TLS-Terminierung, Firewall, sichere Host-Konfiguration oder Backups.
 
 Einkommen, Fixkosten, Kategorien und Ausgaben sind je Monat gespeichert. In den Einstellungen lassen sich Einkommen, Fixkosten und Kategorien für den ausgewählten Monat ändern. Ausgaben erscheinen in ihrer Kategorie; beim Erfassen kann die Kategorie auch leer bleiben. Der Restbetrag berücksichtigt die Limits von Kategorien mit Obergrenze sowie die Ausgaben in Kategorien ohne Obergrenze und ohne Kategorie. Beim ersten Speichern eines Monats werden Einkommen und Fixkosten aus dem nächstliegenden gespeicherten Monat übernommen. Liegt der Monat vor allen gespeicherten Monaten, dienen die Werte des ältesten bekannten Monats als Vorlage; für spätere Monate gelten die Werte des letzten bekannten Monats. Bereits gespeicherte Monatswerte bleiben unverändert. Der Go-Dienst speichert den Zustand in PostgreSQL.
 
