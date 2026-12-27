@@ -17,6 +17,9 @@ go.sum
 !.env.example
 docker-compose.local.yml
 
+# SQLite database
+/data/
+
 # Logs and temporary files
 *.log
 *.tmp

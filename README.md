@@ -16,39 +16,42 @@ Kopiere `.env.example` nach `.env` und trage Issuer-URL, Client-ID, Client-Secre
 docker compose up --build -d
 ```
 
-Danach ist Finly unter [http://localhost:8080](http://localhost:8080) erreichbar. Docker Compose startet zwei Container: den Go-Server, der Oberfläche und API ausliefert, sowie PostgreSQL. PostgreSQL-Daten liegen im Docker-Volume `postgres_data` und bleiben bei `docker compose down` erhalten. Für ein Backup verwende `docker compose exec -T db pg_dump -U finly finly > finly.sql`; wiederherstellen kannst du es mit `docker compose exec -T db psql -U finly finly < finly.sql`.
+Danach ist Finly unter [http://localhost:8080](http://localhost:8080) erreichbar. Docker Compose startet einen Container: den Go-Server, der Oberfläche und API ausliefert und alle Daten in einer SQLite-Datei speichert. Sie liegt im Docker-Volume `finly_data` und bleibt bei `docker compose down` erhalten. Für ein Backup hältst du den Server kurz an und kopierst das ganze Datenverzeichnis, denn neben `finly.db` können noch nicht übernommene Änderungen in `finly.db-wal` stehen:
 
-Vorhandene `data/finly.json`-Dateien werden beim Start nicht eingelesen. Daten werden ausschließlich über **Konto → Daten importieren** aus einem benutzerunabhängigen Finly-JSON-Export übernommen. Im Konto-Menü kannst du auch einen Export für eine inklusive Von-bis-Monatsspanne erstellen. Setze für einen veröffentlichten Dienst `POSTGRES_PASSWORD` in einer privaten `.env`-Datei auf ein starkes Passwort. Die Compose-Standardwerte sind nur für lokale Entwicklung geeignet.
+```sh
+docker compose stop server
+docker compose cp server:/data ./finly-backup
+docker compose start server
+```
+
+Vorhandene `data/finly.json`-Dateien werden beim Start nicht eingelesen. Daten werden ausschließlich über **Konto → Daten importieren** aus einem benutzerunabhängigen Finly-JSON-Export übernommen. Im Konto-Menü kannst du auch einen Export für eine inklusive Von-bis-Monatsspanne erstellen.
 
 Unter **Konto** kannst du dein Konto samt zugehörigen Finanzdaten löschen oder einen JSON-Export in ein anderes Finly-Konto importieren. Im Export sind keine Kontodaten enthalten; beim Import werden nur die Monate aus der Datei ersetzt. Die auswählbare Exportspanne umfasst höchstens 240 Monate.
 
 ### Lokaler Start mit Go, ohne Docker Compose
 
-Du brauchst Go 1.26 und eine PostgreSQL-Datenbank. Lege sie einmalig als einzelnen Container an:
+Du brauchst nur Go 1.26. Mit einer ausgefüllten `.env` (siehe oben) startest du Finly aus dem Projektverzeichnis:
 
 ```sh
-docker run -d --name finly-dev-db -p 127.0.0.1:5433:5432 \
-  -e POSTGRES_USER=finly -e POSTGRES_PASSWORD=finly-local -e POSTGRES_DB=finly \
-  -v finly_dev_data:/var/lib/postgresql/data postgres:17-alpine
-```
-
-Mit einer ausgefüllten `.env` (siehe oben) startest du Finly danach aus dem Projektverzeichnis:
-
-```sh
-docker start finly-dev-db
 go run ./backend/cmd/finly
 ```
 
-Finly liest `.env` selbst ein; bereits gesetzte Umgebungsvariablen haben Vorrang. Für eine andere Datenbank passt du `DATABASE_URL` an.
+Finly liest `.env` selbst ein; bereits gesetzte Umgebungsvariablen haben Vorrang. Die Datenbank wird beim ersten Start unter `data/finly.db` angelegt. Einen anderen Ort legst du mit `DATABASE_PATH` fest.
+
+### Umstieg von PostgreSQL
+
+Finly liest vorhandene PostgreSQL-Datenbanken nicht mehr ein. Erstelle **vor dem Update** in der alten Version unter **Konto** einen JSON-Export und importiere ihn nach der ersten Anmeldung in der neuen Version. Nicht im Export enthalten sind API-Key, API-Mappings und aktiver Monat; diese richtest du danach neu ein.
 
 ### Datenbank neu aufsetzen
 
-Datenbanken aus der Zeit vor Pocket ID werden nicht übernommen; Finly bricht damit beim Start ab. Setze sie zurück. **Das löscht alle bisherigen Finly-Daten:**
+**Das löscht alle bisherigen Finly-Daten:**
 
 ```sh
 docker compose down -v
 docker compose up --build -d
 ```
+
+Beim lokalen Start ohne Docker beendest du Finly und löschst das Verzeichnis `data/`.
 
 ### Anmeldung und Sitzung
 
@@ -58,18 +61,18 @@ Eine Sitzung gilt 12 Stunden und wird beim Abmelden auf dem Server widerrufen. D
 
 ## Deployment auf Railway
 
-Das Repository enthält eine `railway.json`-Konfiguration und nutzt den vorhandenen Dockerfile-Build. Railway baut damit einen Go-App-Service; ein separater Nginx-Service ist nicht nötig. Die App bindet an Railways `PORT` und prüft über `/health`, ob PostgreSQL erreichbar ist. Railway unterstützt den Dockerfile-Build und diese Healthcheck-Einstellungen direkt in der Config-as-Code-Datei ([Dockerfiles](https://docs.railway.com/builds/dockerfiles), [Config as Code](https://docs.railway.com/config-as-code/reference)).
+Railway baut aus dem vorhandenen Dockerfile einen Go-App-Service; ein separater Nginx-Service ist nicht nötig. Die App bindet an Railways `PORT` und prüft über `/health`, ob die Datenbank verfügbar ist. Trage `/health` in den Service-Einstellungen als Healthcheck-Pfad ein.
 
 1. Erstelle in Railway ein Projekt und füge das Repository als App-Service hinzu.
-2. Füge dem Projekt einen PostgreSQL-Service hinzu.
-3. Setze im App-Service die Variablen `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `COOKIE_SECURE=true` sowie `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` und `OIDC_REDIRECT_URI`. Passe `Postgres` im Verweis an den tatsächlichen Namen deines Datenbank-Services an. Railway stellt die Datenbankverbindungsvariablen bereit und empfiehlt die private `DATABASE_URL` für Verbindungen innerhalb des Projekts ([PostgreSQL auf Railway](https://docs.railway.com/databases/postgresql)).
+2. Füge dem App-Service ein Volume mit dem Mount-Pfad `/data` hinzu. Ohne Volume gehen die Daten bei jedem Deployment verloren.
+3. Setze im App-Service die Variablen `COOKIE_SECURE=true`, `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` und `OIDC_REDIRECT_URI`. Railway bindet Volumes als root ein, der Container läuft aber als Benutzer 1000; setze deshalb zusätzlich `RAILWAY_RUN_UID=0` ([Volumes auf Railway](https://docs.railway.com/volumes)).
 4. Deploye den App-Service und erzeuge in dessen Networking-Einstellungen eine öffentliche Domain.
 
-Railway startet den Build automatisch aus dem Dockerfile. PostgreSQL wird als eigener Railway-Service betrieben; ein lokales Compose-Volume wird dafür nicht verwendet. Sichere die Datenbank regelmäßig über Railways Datenbank-Backup-Funktionen oder einen separaten `pg_dump`-Prozess.
+Railway startet den Build automatisch aus dem Dockerfile. Betreibe nur eine Instanz, da die SQLite-Datei zu genau einem Server gehört, und sichere das Volume regelmäßig.
 
 ### Veröffentlichung im Internet
 
-Wer sich anmelden darf, legst du in Pocket ID fest. Für eine Veröffentlichung außerhalb von Railway betreibst du Finly hinter einem Reverse Proxy mit gültigem TLS-Zertifikat (zum Beispiel Caddy oder nginx), leitest nur HTTPS an den Server-Container weiter und setzt `COOKIE_SECURE=true` in der Compose-Umgebung (etwa in einer privaten `.env`-Datei). Öffne Port 8080 nicht direkt ins Internet. Sichere PostgreSQL regelmäßig.
+Wer sich anmelden darf, legst du in Pocket ID fest. Für eine Veröffentlichung außerhalb von Railway betreibst du Finly hinter einem Reverse Proxy mit gültigem TLS-Zertifikat (zum Beispiel Caddy oder nginx), leitest nur HTTPS an den Server-Container weiter und setzt `COOKIE_SECURE=true` in der Compose-Umgebung (etwa in einer privaten `.env`-Datei). Öffne Port 8080 nicht direkt ins Internet. Sichere die Datenbank regelmäßig.
 
 ### API zum Erfassen von Ausgaben
 
@@ -135,7 +138,7 @@ Der API-Key kann nur Ausgaben hinzufügen. Es gibt keine API-Endpunkte zum Lesen
 
 Die Anmeldung ersetzt keine TLS-Terminierung, Firewall, sichere Host-Konfiguration oder Backups.
 
-Einkommen, Fixkosten, Kategorien und Ausgaben sind je Monat gespeichert. In den Einstellungen lassen sich Einkommen, Fixkosten und Kategorien für den ausgewählten Monat ändern. Ausgaben erscheinen in ihrer Kategorie; beim Erfassen kann die Kategorie auch leer bleiben. Der Restbetrag berücksichtigt die Limits von Kategorien mit Obergrenze sowie die Ausgaben in Kategorien ohne Obergrenze und ohne Kategorie. Beim ersten Speichern eines Monats werden Einkommen und Fixkosten aus dem nächstliegenden gespeicherten Monat übernommen. Liegt der Monat vor allen gespeicherten Monaten, dienen die Werte des ältesten bekannten Monats als Vorlage; für spätere Monate gelten die Werte des letzten bekannten Monats. Bereits gespeicherte Monatswerte bleiben unverändert. Der Go-Dienst speichert den Zustand in PostgreSQL.
+Einkommen, Fixkosten, Kategorien und Ausgaben sind je Monat gespeichert. In den Einstellungen lassen sich Einkommen, Fixkosten und Kategorien für den ausgewählten Monat ändern. Ausgaben erscheinen in ihrer Kategorie; beim Erfassen kann die Kategorie auch leer bleiben. Der Restbetrag berücksichtigt die Limits von Kategorien mit Obergrenze sowie die Ausgaben in Kategorien ohne Obergrenze und ohne Kategorie. Beim ersten Speichern eines Monats werden Einkommen und Fixkosten aus dem nächstliegenden gespeicherten Monat übernommen. Liegt der Monat vor allen gespeicherten Monaten, dienen die Werte des ältesten bekannten Monats als Vorlage; für spätere Monate gelten die Werte des letzten bekannten Monats. Bereits gespeicherte Monatswerte bleiben unverändert. Der Go-Dienst speichert den Zustand in einer SQLite-Datei.
 
 ## Projektstruktur
 

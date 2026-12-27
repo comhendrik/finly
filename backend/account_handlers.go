@@ -22,7 +22,7 @@ func (a *App) deleteAccount(c *gin.Context) {
 	tx, err := a.db.Begin()
 	if err != nil { c.String(http.StatusInternalServerError, "Konto konnte nicht gelöscht werden."); return }
 	defer tx.Rollback()
-	if _, err := tx.Exec(`DELETE FROM finly_users WHERE username_key = $1`, a.currentTenant); err != nil {
+	if _, err := tx.Exec(`DELETE FROM finly_users WHERE username_key = ?`, a.currentTenant); err != nil {
 		c.String(http.StatusInternalServerError, "Konto konnte nicht gelöscht werden.")
 		return
 	}

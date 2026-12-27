@@ -69,12 +69,12 @@ func (a *App) startLogin(c *gin.Context) {
 		return
 	}
 	for _, table := range []string{"finly_oidc_transactions", "finly_sessions"} {
-		if _, err := a.db.Exec(`DELETE FROM ` + table + ` WHERE expires_at <= now()`); err != nil {
+		if _, err := a.db.Exec(`DELETE FROM ` + table + ` WHERE expires_at <= ?`, time.Now().Unix()); err != nil {
 			log.Printf("remove expired rows from %s: %v", table, err)
 		}
 	}
-	if _, err := a.db.Exec(`INSERT INTO finly_oidc_transactions (token_hash, state, nonce, code_verifier, expires_at) VALUES ($1, $2, $3, $4, $5)`,
-		hashToken(token), state, nonce, verifier, time.Now().Add(transactionLifetime)); err != nil {
+	if _, err := a.db.Exec(`INSERT INTO finly_oidc_transactions (token_hash, state, nonce, code_verifier, expires_at) VALUES (?, ?, ?, ?, ?)`,
+		hashToken(token), state, nonce, verifier, time.Now().Add(transactionLifetime).Unix()); err != nil {
 		log.Printf("store login transaction: %v", err)
 		loginFailed(c, http.StatusInternalServerError, "Die Anmeldung konnte nicht gestartet werden.")
 		return
@@ -88,8 +88,8 @@ func (a *App) finishLogin(c *gin.Context) {
 	token, _ := c.Cookie(transactionCookie)
 	a.clearCookie(c, transactionCookie, "/auth")
 	var nonce, verifier string
-	err := a.db.QueryRow(`DELETE FROM finly_oidc_transactions WHERE token_hash = $1 AND state = $2 AND expires_at > now() RETURNING nonce, code_verifier`,
-		hashToken(token), c.Query("state")).Scan(&nonce, &verifier)
+	err := a.db.QueryRow(`DELETE FROM finly_oidc_transactions WHERE token_hash = ? AND state = ? AND expires_at > ? RETURNING nonce, code_verifier`,
+		hashToken(token), c.Query("state"), time.Now().Unix()).Scan(&nonce, &verifier)
 	if errors.Is(err, sql.ErrNoRows) {
 		loginFailed(c, http.StatusBadRequest, "Die Anmeldung ist abgelaufen oder ungültig. Bitte starte sie erneut.")
 		return
@@ -112,7 +112,7 @@ func (a *App) finishLogin(c *gin.Context) {
 	}
 
 	var key string
-	err = a.db.QueryRow(`SELECT username_key FROM finly_users WHERE issuer = $1 AND subject = $2`, identity.Issuer, identity.Subject).Scan(&key)
+	err = a.db.QueryRow(`SELECT username_key FROM finly_users WHERE issuer = ? AND subject = ?`, identity.Issuer, identity.Subject).Scan(&key)
 	if err == nil {
 		a.completeLogin(c, a.startSession(c, a.db, key))
 		return
@@ -152,7 +152,7 @@ func createAccount(tx *sql.Tx, identity oidcIdentity) (string, error) {
 			username = fmt.Sprintf("%s-%d", identity.Username, attempt)
 		}
 		key = strings.ToLower(username)
-		result, err := tx.Exec(`INSERT INTO finly_users (username_key, username, issuer, subject) VALUES ($1, $2, $3, $4) ON CONFLICT (username_key) DO NOTHING`, key, username, identity.Issuer, identity.Subject)
+		result, err := tx.Exec(`INSERT INTO finly_users (username_key, username, issuer, subject) VALUES (?, ?, ?, ?) ON CONFLICT (username_key) DO NOTHING`, key, username, identity.Issuer, identity.Subject)
 		if err != nil {
 			return "", err
 		}
@@ -177,7 +177,7 @@ func createAccount(tx *sql.Tx, identity oidcIdentity) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(`INSERT INTO finly_tenant_state (username_key, payload) VALUES ($1, $2::jsonb)`, key, string(contents)); err != nil {
+	if _, err := tx.Exec(`INSERT INTO finly_tenant_state (username_key, payload) VALUES (?, ?)`, key, string(contents)); err != nil {
 		return "", err
 	}
 	return key, nil
@@ -203,12 +203,12 @@ type execer interface {
 // stored, so database contents cannot be used to sign in.
 func (a *App) startSession(c *gin.Context, db execer, key string) error {
 	if previous, err := c.Cookie(sessionCookie); err == nil {
-		if _, err := db.Exec(`DELETE FROM finly_sessions WHERE token_hash = $1`, hashToken(previous)); err != nil {
+		if _, err := db.Exec(`DELETE FROM finly_sessions WHERE token_hash = ?`, hashToken(previous)); err != nil {
 			return err
 		}
 	}
 	token := randomToken()
-	if _, err := db.Exec(`INSERT INTO finly_sessions (token_hash, username_key, expires_at) VALUES ($1, $2, $3)`, hashToken(token), key, time.Now().Add(sessionLifetime)); err != nil {
+	if _, err := db.Exec(`INSERT INTO finly_sessions (token_hash, username_key, expires_at) VALUES (?, ?, ?)`, hashToken(token), key, time.Now().Add(sessionLifetime).Unix()); err != nil {
 		return err
 	}
 	a.setCookie(c, sessionCookie, token, "/", sessionLifetime)
@@ -221,7 +221,7 @@ func (a *App) sessionAccount(c *gin.Context) string {
 		return ""
 	}
 	var key string
-	if err := a.db.QueryRow(`SELECT username_key FROM finly_sessions WHERE token_hash = $1 AND expires_at > now()`, hashToken(token)).Scan(&key); err != nil {
+	if err := a.db.QueryRow(`SELECT username_key FROM finly_sessions WHERE token_hash = ? AND expires_at > ?`, hashToken(token), time.Now().Unix()).Scan(&key); err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
 			log.Printf("load session: %v", err)
 		}
@@ -232,7 +232,7 @@ func (a *App) sessionAccount(c *gin.Context) string {
 
 func (a *App) logout(c *gin.Context) {
 	if token, err := c.Cookie(sessionCookie); err == nil {
-		if _, err := a.db.Exec(`DELETE FROM finly_sessions WHERE token_hash = $1`, hashToken(token)); err != nil {
+		if _, err := a.db.Exec(`DELETE FROM finly_sessions WHERE token_hash = ?`, hashToken(token)); err != nil {
 			log.Printf("revoke session: %v", err)
 			c.String(http.StatusInternalServerError, "Abmeldung fehlgeschlagen.")
 			return

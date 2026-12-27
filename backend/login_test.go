@@ -14,7 +14,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
-	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -78,18 +78,12 @@ func newFakePocketID(t *testing.T) *fakePocketID {
 	return fake
 }
 
-// These tests drop all Finly tables, so they need a dedicated database.
 func setupLoginTest(t *testing.T) (*App, *fakePocketID, string) {
-	databaseURL := os.Getenv("FINLY_TEST_DATABASE_URL")
-	if databaseURL == "" {
-		t.Skip("FINLY_TEST_DATABASE_URL is not set")
-	}
-	db, err := sql.Open("pgx", databaseURL)
+	db, err := openDatabase(filepath.Join(t.TempDir(), "data", "finly.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	mustExec(t, db, `DROP TABLE IF EXISTS finly_state, finly_oidc_transactions, finly_sessions, finly_identities, finly_tenant_state, finly_users`)
 	app := NewApp(db)
 	if err := app.load(); err != nil {
 		t.Fatal(err)
@@ -186,15 +180,6 @@ func TestAccountsBelongToIdentity(t *testing.T) {
 	}
 }
 
-func TestOldDatabaseIsRejected(t *testing.T) {
-	app, _, _ := setupLoginTest(t)
-	mustExec(t, app.db, `DROP TABLE finly_users CASCADE`)
-	mustExec(t, app.db, `CREATE TABLE finly_users (username_key TEXT PRIMARY KEY, username TEXT NOT NULL, password_hash TEXT NOT NULL)`)
-	if err := app.load(); err == nil || !strings.Contains(err.Error(), "README") {
-		t.Fatalf("got %v", err)
-	}
-}
-
 func TestSessionLifecycle(t *testing.T) {
 	app, fake, base := setupLoginTest(t)
 	fake.subject, fake.username = "sub-1", "neu"
@@ -203,6 +188,9 @@ func TestSessionLifecycle(t *testing.T) {
 		t.Fatalf("anonymous request ended at %s", path)
 	}
 	request(t, client, "GET", base+"/auth/login", nil)
+	if count(t, app, `SELECT count(*) FROM finly_oidc_transactions`) != 0 {
+		t.Fatal("login transaction can be used again")
+	}
 	if status, _, body := request(t, client, "GET", base+"/?tab=account", nil); status != 200 || !strings.Contains(body, ">neu<") || strings.Contains(body, `type="password"`) {
 		t.Fatal("account page is wrong")
 	}
@@ -219,7 +207,7 @@ func TestSessionLifecycle(t *testing.T) {
 	}
 
 	request(t, client, "GET", base+"/auth/login", nil)
-	mustExec(t, app.db, `UPDATE finly_sessions SET expires_at = now()`)
+	mustExec(t, app.db, `UPDATE finly_sessions SET expires_at = unixepoch()`)
 	if _, path, _ := request(t, client, "GET", base+"/", nil); path != "/login" {
 		t.Fatal("expired session accepted")
 	}
