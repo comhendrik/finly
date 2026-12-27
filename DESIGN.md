@@ -20,23 +20,26 @@ Für Navigation und Aktionen werden einfache Linienicons im Lucide-Stil verwende
 
 ## Farbpalette
 
-Die CSS-Variablen in `:root` sind die maßgebliche Basis. Bestehende Komponenten verwenden zusätzlich die hier aufgeführten abgestuften Farben.
+Alle Farben stehen als CSS-Variablen am Anfang von `frontend/static/app.css`, je einmal für das helle und das dunkle Design. Komponenten verwenden nur diese Variablen, keine festen Farbwerte. Ausnahmen sind Weiß auf gefüllten Farbflächen und Schatten.
 
-| Rolle | Wert | Verwendung |
-| --- | --- | --- |
-| Tinte | `#202a34` (`--ink`) | Primärer Text und Überschriften |
-| Gedämpfter Text | `#87929e` (`--muted`) | Hinweise, Metadaten und sekundäre Beschriftungen |
-| Petrol | `#14a487` (`--teal`) | Primärer Markenakzent |
-| Dunkles Petrol | `#087a66` (`--teal-dark`) | Dunklere Akzent- und Hoverzustände |
-| Helles Mint | `#e6f6f2` (`--mint`) | Aktive Navigation und leichte Akzentflächen |
-| Leinwand | `#f7f8f8` (`--canvas`) | Seitenhintergrund |
-| Trennlinie | `#edf0f2` (`--line`) | Kartenränder und Abschnittstrenner |
-| Orange | `#edaa62` (`--orange`) | Fixkosten und ergänzende Finanzmarkierung |
-| Violett | `#9983e6` (`--purple`) | Budget- und Kategorieakzent |
-| Erfolg | `#52c49b` | Statusanzeigen und bestätigte Zustände |
-| Gefahr | `#b63d49` | Löschen und destruktive Aktionen |
+| Rolle | Variable | Hell | Dunkel |
+| --- | --- | --- | --- |
+| Primärer Text | `--ink` | `#202a34` | `#e8edf0` |
+| Sekundärer Text, Beschriftungen | `--ink-soft`, `--label` | `#53616a`, `#74818a` | `#c5cfd6`, `#b0bcc5` |
+| Hinweise, Metadaten | `--muted`, `--faint` | `#87929e`, `#a0aab1` | `#a3b0ba`, `#8b99a4` |
+| Seitenhintergrund | `--canvas` | `#f7f8f8` | `#12181d` |
+| Karten und Eingaben | `--surface` | `#ffffff` | `#1b232a` |
+| Abgesetzte Flächen, Leisten | `--sunken`, `--track` | `#f5f8f7`, `#edf3f1` | `#232d35`, `#2c3741` |
+| Ränder und Trennlinien | `--line` | `#e9edef` | `#323e48` |
+| Fixkosten | `--orange-text`, `--orange-soft` | `#d09c53`, `#fcf3e8` | `#f3c48c`, `#3a2a17` |
+| Budgets und Kategorien | `--purple-text`, `--purple-soft` | `#8975d1`, `#f0edfc` | `#c4b5fd`, `#2b2547` |
+| Fehler und Löschen | `--danger-text`, `--danger-soft`, `--danger-fill` | `#9a2e38`, `#fff3f3`, `#b63d49` | `#ffb3b9`, `#36191d`, `#b63d49` |
 
-Farbflächen bleiben überwiegend weiß oder sehr hell. Petrol wird gezielt für den Fokus und die primäre Aktion eingesetzt. Orange und Violett dienen als unterstützende Kategorienfarben und sollen nicht mit Erfolg oder Fehler verwechselt werden. Fehler erhalten eine blassrote Fläche und dunklen Rottext.
+### Grundfarbe
+
+Nutzer wählen in den Einstellungen Petrol (Standard), Blau, Türkis, Indigo, Violett, Pink, Orange oder Grau. Wo dieses Dokument von Petrol oder Mint spricht, ist die gewählte Grundfarbe gemeint. `--brand` ist der Akzent, `--brand-fill` und `--brand-deep` tragen weißen Text, `--brand-text` und `--brand-strong` stehen auf Flächen, `--brand-soft` und `--brand-line` sind helle Fläche und Rand. Statusfarben hängen nicht von der Grundfarbe ab.
+
+Im hellen Design bleiben Farbflächen überwiegend weiß oder sehr hell. Petrol wird gezielt für den Fokus und die primäre Aktion eingesetzt. Orange und Violett dienen als unterstützende Kategorienfarben und sollen nicht mit Erfolg oder Fehler verwechselt werden. Fehler erhalten eine blassrote Fläche und dunklen Rottext.
 
 ## Typografie
 
@@ -62,7 +65,7 @@ Die wichtigsten Seitenmuster sind:
 
 1. **Übersicht:** Kennzahlen, Fixkosten und Ausgaben beziehungsweise Kategorien.
 2. **Auswertung:** Zeitraumfilter, Summen und kategorisierte Fortschrittsanzeigen.
-3. **Einstellungen:** gestapelte Karten für Monat, Einkommen, Fixkosten, Kategorien und API-Mappings.
+3. **Einstellungen:** gestapelte Karten für Darstellung, Monat, Einkommen, Fixkosten, Kategorien und API-Mappings.
 4. **Konto:** Kontozusammenfassung und eigenständige Karten für Zugang, Schlüssel und Datenverwaltung.
 5. **Anmeldung:** zentrierte, schmale Formularfläche ohne die Hauptnavigation.
 

@@ -45,6 +45,13 @@ type Store struct {
 	FixedCosts []FixedCost          `json:"fixed_costs"`
 	Months     map[string]MonthData `json:"months"`
 	Auth       *AuthConfig          `json:"auth,omitempty"`
+	Appearance Appearance           `json:"appearance,omitzero"`
+}
+
+// Appearance holds the chosen theme and base colour. Empty values mean the default.
+type Appearance struct {
+	Theme  string `json:"theme,omitempty"`
+	Accent string `json:"accent,omitempty"`
 }
 
 type AuthConfig struct {

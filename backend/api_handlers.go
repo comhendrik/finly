@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"finly/backend/services"
 	"github.com/gin-gonic/gin"
 )
 
@@ -86,7 +87,10 @@ func (a *App) createAPIKey(c *gin.Context) {
 	c.Header("Cache-Control", "no-store, private")
 	c.Header("Pragma", "no-cache")
 	c.Header("Referrer-Policy", "no-referrer")
-	c.HTML(http.StatusOK, "api_key_created.html", gin.H{"Token": token, "ExpiresAt": time.Now().AddDate(1, 0, 0).UTC().Format(time.RFC3339)})
+	a.mu.Lock()
+	appearance := services.ReadAppearance(a.data.Appearance)
+	a.mu.Unlock()
+	c.HTML(http.StatusOK, "api_key_created.html", gin.H{"Appearance": appearance, "Token": token, "ExpiresAt": time.Now().AddDate(1, 0, 0).UTC().Format(time.RFC3339)})
 }
 
 func (a *App) revokeAPIKey(c *gin.Context) {

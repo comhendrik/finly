@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"finly/backend/domain"
+	"finly/backend/services"
 )
 
 type FixedCost = domain.FixedCost
@@ -34,6 +35,8 @@ type Page struct {
 	AccountUsername                                         string
 	AccountError                                            string
 	AccountNotice                                           string
+	Appearance                                              domain.Appearance
+	Themes, Accents                                         []services.Choice
 }
 
 type App struct {

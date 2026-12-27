@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"finly/backend/services"
 	"github.com/gin-gonic/gin"
 )
 
@@ -50,11 +51,13 @@ func (a *App) home(c *gin.Context) {
 		}
 	}
 	monthData.StandardExpenses = uncategorized
+	appearance := services.ReadAppearance(a.data.Appearance)
 	apiMappings := append([]APIMapping{}, a.data.APIMappings...)
 	a.mu.Unlock()
 
 	page := buildPage(month, monthKey, monthData, income, fixedCosts, c.Query("tab"), c.Query("saved"))
 	page.APIMappings = apiMappings
+	page.Appearance, page.Themes, page.Accents = appearance, services.Themes, services.Accents
 	a.authMu.RLock()
 	page.APIKeyConfigured = a.apiKeyHash != ""
 	page.APIKeyCreatedAt = a.apiKeyCreatedAt

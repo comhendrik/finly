@@ -48,6 +48,7 @@ func (a *App) router() *gin.Engine {
 	router.GET("/", a.home)
 	router.POST("/month", a.changeMonth)
 	router.POST("/settings", a.saveSettings)
+	router.POST("/settings/appearance", a.saveAppearance)
 	router.POST("/settings/active-month", a.setActiveMonth)
 	router.POST("/settings/month/delete", a.deleteMonthData)
 
