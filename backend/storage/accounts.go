@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"finly/backend/domain"
+	"github.com/comhendrik/appkit/auth"
 )
 
 // Account is an account with all of its data.
@@ -54,7 +55,7 @@ func (d *DB) DeleteAccount(key string) error {
 
 // createAccount adds an account named after the Pocket ID user. A numeric
 // suffix resolves names already taken by another account.
-func createAccount(tx *sql.Tx, identity domain.Identity, state domain.Store) (string, error) {
+func createAccount(tx *sql.Tx, identity auth.Identity, state domain.Store) (string, error) {
 	contents, err := json.Marshal(state)
 	if err != nil {
 		return "", err

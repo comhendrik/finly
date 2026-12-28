@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"finly/backend/domain"
+
+	"github.com/comhendrik/appkit/authtest"
 )
 
 func TestGermanMoney(t *testing.T) {
@@ -21,7 +23,7 @@ func TestGermanMoney(t *testing.T) {
 
 func TestExpensesAndCategoriesAcrossMonths(t *testing.T) {
 	app, fake, base := setupLoginTest(t)
-	fake.subject, fake.username = "sub-1", "neu"
+	fake.SetUser(authtest.User{Subject: "sub-1", Username: "neu"})
 	client := browser()
 	request(t, client, "GET", base+"/auth/login", nil)
 	post := func(want int, path string, form url.Values) {

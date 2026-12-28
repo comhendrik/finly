@@ -8,13 +8,15 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/comhendrik/appkit/authtest"
 )
 
 func TestExportImportAndDeletion(t *testing.T) {
 	app, fake, base := setupLoginTest(t)
 	login := func(subject, username string) *http.Client {
 		t.Helper()
-		fake.subject, fake.username = subject, username
+		fake.SetUser(authtest.User{Subject: subject, Username: username})
 		client := browser()
 		request(t, client, "GET", base+"/auth/login", nil)
 		request(t, client, "POST", base+"/settings/active-month", url.Values{"active_month": {"2026-01"}, "skip_closing": {"yes"}})

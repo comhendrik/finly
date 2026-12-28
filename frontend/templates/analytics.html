@@ -29,6 +29,6 @@
 <ol class="largest-list">{{range $s.Largest}}<li><span><strong>{{.Name}}</strong><small>{{germanDate .Date}} · {{.Category}}</small></span><b>{{money .Amount}} €</b></li>{{end}}</ol></section>{{end}}
 {{if $s.Budgets}}<section class="panel chart-panel wide"><div class="panel-heading"><div><div class="panel-title">Budgets</div><small>Ausgaben im Vergleich zur Obergrenze</small></div></div>{{template "budgetMeters" $s.Budgets}}</section>{{end}}
 </div>
-<script type="application/json" id="chart-data">{{.Charts}}</script><script src="/static/charts.js?v=1"></script>
+<script type="application/json" id="chart-data">{{.Charts}}</script><script src="/static/charts.js"></script>
 {{end}}{{end}}
-{{define "budgetMeters"}}<div class="meter-list columns">{{range .}}<div class="meter{{if .Over}} over{{end}}"><div class="meter-head"><strong>{{.Name}}</strong><b>{{money .Spent}} € <small>/ {{money .Limit}} €</small></b></div><div class="progress"><span style="width: {{percent .Spent .Limit}}%"></span></div><small>{{if .Over}}<i data-lucide="triangle-alert"></i>{{money .Differ}} € über dem Limit{{else if eq .Differ 0.0}}Limit genau erreicht{{else}}noch {{money .Differ}} € frei{{end}}</small></div>{{end}}</div>{{end}}
+{{define "budgetMeters"}}<div class="meter-list columns">{{range .}}<div class="meter{{if .Over}} over{{end}}"><div class="meter-head"><strong>{{.Name}}</strong><b>{{money .Spent}} € <small>/ {{money .Limit}} €</small></b></div><div class="progress"><span style="width: {{percent .Spent .Limit}}%"></span></div><small>{{if .Over}}{{template "ui-icon" "triangle-alert"}}{{money .Differ}} € über dem Limit{{else if eq .Differ 0.0}}Limit genau erreicht{{else}}noch {{money .Differ}} € frei{{end}}</small></div>{{end}}</div>{{end}}

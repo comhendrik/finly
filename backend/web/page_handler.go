@@ -8,6 +8,7 @@ import (
 
 	"finly/backend/domain"
 	"finly/backend/services"
+	"github.com/comhendrik/appkit/ui"
 	"github.com/gin-gonic/gin"
 )
 
@@ -25,9 +26,8 @@ type Page struct {
 	AccountUsername                                                string
 	AccountError                                                   string
 	AccountNotice                                                  string
-	Appearance                                                     domain.Appearance
+	Appearance                                                     ui.Appearance
 	Today                                                          string
-	Themes, Accents                                                []services.Choice
 }
 
 // expenseForm is the data of the template that edits one expense.
@@ -49,9 +49,7 @@ func (s *Server) home(c *gin.Context) {
 		Flash:            c.Query("saved"),
 		APIMappings:      state.APIMappings,
 		Today:            time.Now().Format("2006-01-02"),
-		Appearance:       services.ReadAppearance(state.Appearance),
-		Themes:           services.Themes,
-		Accents:          services.Accents,
+		Appearance:       ui.Appearance(state.Appearance).OrDefault(),
 		APIKeyConfigured: state.Auth.APIKeyHash != "",
 		APIKeyCreatedAt:  state.Auth.APIKeyCreatedAt,
 		AccountUsername:  current.Username,

@@ -11,6 +11,7 @@ import (
 	"finly/backend/auth"
 	"finly/backend/domain"
 	"finly/backend/services"
+	"github.com/comhendrik/appkit/ui"
 	"github.com/gin-gonic/gin"
 )
 
@@ -101,7 +102,7 @@ func (s *Server) createAPIKey(c *gin.Context) {
 	c.Header("Cache-Control", "no-store, private")
 	c.Header("Pragma", "no-cache")
 	c.Header("Referrer-Policy", "no-referrer")
-	appearance := services.ReadAppearance(current.State.Appearance)
+	appearance := ui.Appearance(current.State.Appearance).OrDefault()
 	c.HTML(http.StatusOK, "api_key_created.html", gin.H{"Appearance": appearance, "Token": token, "ExpiresAt": time.Now().AddDate(1, 0, 0).UTC().Format(time.RFC3339)})
 }
 

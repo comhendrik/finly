@@ -1,15 +1,8 @@
 package web
 
 import (
-	"crypto"
-	"crypto/rand"
-	"crypto/rsa"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/base64"
-	"encoding/json"
 	"io"
-	"math/big"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -17,68 +10,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
-	"finly/backend/auth"
 	"finly/backend/storage"
+	kit "github.com/comhendrik/appkit/auth"
+	"github.com/comhendrik/appkit/authtest"
 	"github.com/gin-gonic/gin"
 )
-
-// fakePocketID approves every authorization request for the current user.
-type fakePocketID struct {
-	*httptest.Server
-	key                         *rsa.PrivateKey
-	subject, username, audience string
-	badNonce                    bool
-	nonce, challenge            string
-}
-
-func newFakePocketID(t *testing.T) *fakePocketID {
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fake := &fakePocketID{key: key, audience: "finly"}
-	mux := http.NewServeMux()
-	encode := base64.RawURLEncoding.EncodeToString
-	reply := func(w http.ResponseWriter, value any) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(value)
-	}
-	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
-		reply(w, map[string]any{
-			"issuer": fake.URL, "authorization_endpoint": fake.URL + "/authorize", "token_endpoint": fake.URL + "/token", "jwks_uri": fake.URL + "/jwks",
-			"id_token_signing_alg_values_supported": []string{"RS256"}, "code_challenge_methods_supported": []string{"S256"},
-		})
-	})
-	mux.HandleFunc("/jwks", func(w http.ResponseWriter, r *http.Request) {
-		reply(w, map[string]any{"keys": []any{map[string]string{"kty": "RSA", "alg": "RS256", "use": "sig", "kid": "1", "n": encode(key.N.Bytes()), "e": encode(big.NewInt(int64(key.E)).Bytes())}}})
-	})
-	mux.HandleFunc("/authorize", func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		fake.nonce, fake.challenge = query.Get("nonce"), query.Get("code_challenge")
-		http.Redirect(w, r, query.Get("redirect_uri")+"?"+url.Values{"code": {"code"}, "state": {query.Get("state")}, "iss": {fake.URL}}.Encode(), http.StatusFound)
-	})
-	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
-		digest := sha256.Sum256([]byte(r.FormValue("code_verifier")))
-		if encode(digest[:]) != fake.challenge || r.FormValue("client_secret") != "secret" {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		nonce := fake.nonce
-		if fake.badNonce {
-			nonce = "other"
-		}
-		claims, _ := json.Marshal(map[string]any{"iss": fake.URL, "aud": fake.audience, "sub": fake.subject, "preferred_username": fake.username, "nonce": nonce, "iat": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix()})
-		payload := encode([]byte(`{"alg":"RS256","kid":"1"}`)) + "." + encode(claims)
-		hash := sha256.Sum256([]byte(payload))
-		signature, _ := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, hash[:])
-		reply(w, map[string]any{"access_token": "x", "token_type": "Bearer", "id_token": payload + "." + encode(signature)})
-	})
-	fake.Server = httptest.NewServer(mux)
-	t.Cleanup(fake.Close)
-	return fake
-}
 
 // testApp gives tests direct access to the database behind a server.
 type testApp struct {
@@ -87,7 +24,7 @@ type testApp struct {
 	raw  *sql.DB
 }
 
-func setupLoginTest(t *testing.T) (*testApp, *fakePocketID, string) {
+func setupLoginTest(t *testing.T) (*testApp, *authtest.Provider, string) {
 	path := filepath.Join(t.TempDir(), "data", "finly.db")
 	db, err := storage.Open(path)
 	if err != nil {
@@ -102,16 +39,22 @@ func setupLoginTest(t *testing.T) (*testApp, *fakePocketID, string) {
 	t.Chdir(filepath.Join("..", "..")) // templates are loaded from the project directory
 	gin.SetMode(gin.TestMode)
 
-	fake := newFakePocketID(t)
+	fake := authtest.New(authtest.User{})
+	t.Cleanup(fake.Close)
 	server := httptest.NewUnstartedServer(nil)
-	client, err := auth.NewClient(auth.Config{
-		Issuer: fake.URL, ClientID: "finly", ClientSecret: "secret",
-		RedirectURI: "http://" + server.Listener.Addr().String() + "/auth/callback", HTTPClient: fake.Client(),
-	})
+	client, err := kit.NewClient(fake.Config("http://" + server.Listener.Addr().String()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	server.Config.Handler = NewServer(db, client, false).Router()
+	app, err := NewServer(db, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	router, err := app.Router()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.Config.Handler = router
 	server.Start()
 	t.Cleanup(server.Close)
 	return &testApp{DB: db, path: path, raw: raw}, fake, server.URL
@@ -156,7 +99,7 @@ func count(t *testing.T, app *testApp, query string) int {
 
 func TestAccountsBelongToIdentity(t *testing.T) {
 	app, fake, base := setupLoginTest(t)
-	fake.subject, fake.username = "sub-1", "Hendrik"
+	fake.SetUser(authtest.User{Subject: "sub-1", Username: "Hendrik"})
 	client := browser()
 	request(t, client, "GET", base+"/auth/login", nil)
 	request(t, client, "POST", base+"/standard-expenses", url.Values{"name": {"Miete-Test"}, "amount": {"5"}})
@@ -188,12 +131,12 @@ func TestAccountsBelongToIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	restarted.Close()
-	fake.username = "renamed"
+	fake.SetUser(authtest.User{Subject: "sub-1", Username: "renamed"})
 	if _, _, body := request(t, browser(), "GET", base+"/auth/login", nil); !strings.Contains(body, "Miete-Test") || !strings.Contains(body, "Edeka") {
 		t.Fatal("renamed user lost the account")
 	}
 	// Another identity with the same name gets its own account.
-	fake.subject, fake.username = "sub-2", "hendrik"
+	fake.SetUser(authtest.User{Subject: "sub-2", Username: "hendrik"})
 	if status, _, body := request(t, browser(), "GET", base+"/auth/login", nil); status != 200 || strings.Contains(body, "Miete-Test") {
 		t.Fatal("account exposed to another identity")
 	}
@@ -204,7 +147,7 @@ func TestAccountsBelongToIdentity(t *testing.T) {
 
 func TestSessionLifecycle(t *testing.T) {
 	app, fake, base := setupLoginTest(t)
-	fake.subject, fake.username = "sub-1", "neu"
+	fake.SetUser(authtest.User{Subject: "sub-1", Username: "neu"})
 	client := browser()
 	if _, path, _ := request(t, client, "GET", base+"/", nil); path != "/login" {
 		t.Fatalf("anonymous request ended at %s", path)
@@ -249,7 +192,7 @@ func TestSessionLifecycle(t *testing.T) {
 
 func TestInvalidLoginsAreRejected(t *testing.T) {
 	app, fake, base := setupLoginTest(t)
-	fake.subject, fake.username = "sub-1", "neu"
+	fake.SetUser(authtest.User{Subject: "sub-1", Username: "neu"})
 	check := func(name, target string, want int) {
 		t.Helper()
 		if status, _, _ := request(t, browser(), "GET", target, nil); status != want {
@@ -257,9 +200,9 @@ func TestInvalidLoginsAreRejected(t *testing.T) {
 		}
 	}
 	check("callback without transaction", base+"/auth/callback?code=code&state=x", 400)
-	fake.badNonce = true
+	fake.Corrupt(true, false)
 	check("wrong nonce", base+"/auth/login", 401)
-	fake.badNonce, fake.audience = false, "other-client"
+	fake.Corrupt(false, true)
 	check("wrong audience", base+"/auth/login", 401)
 	if count(t, app, `SELECT (SELECT count(*) FROM finly_users) + (SELECT count(*) FROM finly_sessions)`) != 0 {
 		t.Fatal("rejected login left data behind")

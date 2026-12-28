@@ -22,7 +22,7 @@ func (s *Server) deleteAccount(c *gin.Context) {
 		c.String(http.StatusInternalServerError, "Konto konnte nicht gelöscht werden.")
 		return
 	}
-	s.clearCookie(c, sessionCookie, "/")
+	s.login.ForgetSession(c)
 	c.Redirect(http.StatusSeeOther, "/login?deleted=1")
 }
 

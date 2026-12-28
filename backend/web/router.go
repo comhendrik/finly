@@ -4,16 +4,21 @@ import (
 	"fmt"
 	"html/template"
 	"math"
+	"net/http"
 	"strings"
 
 	"finly/backend/domain"
+	"github.com/comhendrik/appkit/web"
 	"github.com/gin-gonic/gin"
 )
 
-func (s *Server) Router() *gin.Engine {
+func (s *Server) Router() (*gin.Engine, error) {
 	router := gin.New()
-	router.Use(gin.Logger(), gin.Recovery(), s.authMiddleware())
-	router.SetFuncMap(template.FuncMap{
+	isAPI := func(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, "/api/") }
+	router.Use(web.Logger(), gin.Recovery(), web.Protect(web.Options{
+		MaxBodyByPath: map[string]int64{"/account/import": maxAccountImportBody}, AllowForeign: isAPI,
+	}))
+	funcs := template.FuncMap{
 		"money":       germanMoney,
 		"germanDate":  germanDate,
 		"periodLabel": periodLabel,
@@ -39,32 +44,32 @@ func (s *Server) Router() *gin.Engine {
 			return left + right
 		},
 		"join": strings.Join,
-	})
+	}
 
-	router.LoadHTMLGlob("frontend/templates/*")
+	if err := s.design.Install(router, funcs, "frontend/templates/*"); err != nil {
+		return nil, err
+	}
 	router.Static("/static", "frontend/static")
-	router.GET("/health", s.health)
-	router.GET("/login", s.loginPage)
-	router.GET("/auth/login", s.startLogin)
-	router.GET("/auth/callback", s.finishLogin)
-	router.POST("/logout", s.logout)
-	router.POST("/settings/api-key", s.createAPIKey)
-	router.POST("/settings/api-key/revoke", s.revokeAPIKey)
-	router.POST("/account/delete", s.deleteAccount)
-	router.GET("/account/export", s.exportAccountData)
-	router.POST("/account/import", s.importAccountData)
-	router.POST("/api/v1/expenses", apiAuthMiddleware(), s.apiCreateExpense)
+	router.GET("/health", web.Health(s.db.Ping))
+	s.login.Register(router)
+	router.POST("/api/v1/expenses", s.tokenAccount(), apiAuthMiddleware(), s.apiCreateExpense)
+	private := router.Group("/", s.login.Require(), s.sessionAccount())
+	private.POST("/settings/api-key", s.createAPIKey)
+	private.POST("/settings/api-key/revoke", s.revokeAPIKey)
+	private.POST("/account/delete", s.deleteAccount)
+	private.GET("/account/export", s.exportAccountData)
+	private.POST("/account/import", s.importAccountData)
 
-	router.GET("/", s.home)
-	router.POST("/settings", s.saveSettings)
-	router.POST("/settings/appearance", s.saveAppearance)
-	router.POST("/settings/active-month", s.setActiveMonth)
-	router.POST("/month/close", s.closeMonth)
-	router.POST("/settings/month/delete", s.deleteMonthData)
+	private.GET("/", s.home)
+	private.POST("/settings", s.saveSettings)
+	private.POST("/settings/appearance", s.saveAppearance)
+	private.POST("/settings/active-month", s.setActiveMonth)
+	private.POST("/month/close", s.closeMonth)
+	private.POST("/settings/month/delete", s.deleteMonthData)
 
-	router.POST("/standard-expenses", s.addExpense)
-	router.POST("/expenses/:id/delete", s.deleteExpense)
-	router.POST("/expenses/:id", s.updateExpense)
+	private.POST("/standard-expenses", s.addExpense)
+	private.POST("/expenses/:id/delete", s.deleteExpense)
+	private.POST("/expenses/:id", s.updateExpense)
 
-	return router
+	return router, nil
 }

@@ -10,7 +10,6 @@ document.addEventListener("click", (event) => {
     const list = document.getElementById(lists[kind]);
     list.querySelector(".empty-small")?.remove();
     list.appendChild(document.getElementById(`new-${kind}-template`).content.cloneNode(true));
-    lucide.createIcons();
     return;
   }
   const row = event.target.closest("[data-remove]")?.closest(".settings-edit-row");
@@ -42,5 +41,3 @@ if (period) {
   period.addEventListener("change", update);
   update();
 }
-
-lucide.createIcons();

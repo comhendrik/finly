@@ -6,9 +6,9 @@ import (
 	"log"
 	"os"
 
-	"finly/backend/auth"
 	"finly/backend/storage"
 	"finly/backend/web"
+	"github.com/comhendrik/appkit/auth"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 )
@@ -18,14 +18,7 @@ func main() {
 	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Fatalf("read .env: %v", err)
 	}
-	secureCookie := os.Getenv("COOKIE_SECURE") != "false"
-	oidc, err := auth.NewClient(auth.Config{
-		Issuer:       os.Getenv("OIDC_ISSUER_URL"),
-		ClientID:     os.Getenv("OIDC_CLIENT_ID"),
-		ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
-		RedirectURI:  os.Getenv("OIDC_REDIRECT_URI"),
-		SecureCookie: secureCookie,
-	})
+	oidc, err := auth.NewClient(auth.ConfigFromEnv())
 	if err != nil {
 		log.Fatalf("configure Pocket ID: %v", err)
 	}
@@ -37,9 +30,17 @@ func main() {
 	defer db.Close()
 
 	gin.SetMode(gin.ReleaseMode)
+	server, err := web.NewServer(db, oidc)
+	if err != nil {
+		log.Fatalf("prepare server: %v", err)
+	}
+	router, err := server.Router()
+	if err != nil {
+		log.Fatalf("load templates: %v", err)
+	}
 	address := envOr("ADDR", ":"+envOr("PORT", "8080"))
 	log.Printf("Finly listening on %s", address)
-	if err := web.NewServer(db, oidc, secureCookie).Router().Run(address); err != nil {
+	if err := router.Run(address); err != nil {
 		log.Fatalf("run server: %v", err)
 	}
 }

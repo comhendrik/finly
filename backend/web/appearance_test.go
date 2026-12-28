@@ -4,11 +4,13 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/comhendrik/appkit/authtest"
 )
 
 func TestAppearanceIsValidatedAndMerged(t *testing.T) {
 	_, fake, base := setupLoginTest(t)
-	fake.subject, fake.username = "sub-1", "neu"
+	fake.SetUser(authtest.User{Subject: "sub-1", Username: "neu"})
 	client := browser()
 	expectPage := func(theme, accent string) {
 		t.Helper()

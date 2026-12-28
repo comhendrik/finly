@@ -1,3 +1,4 @@
+// Package auth issues tokens for the API.
 package auth
 
 import (

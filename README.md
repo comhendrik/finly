@@ -145,8 +145,9 @@ Einkommen, Fixkosten, Kategorien und Ausgaben sind je Monat gespeichert. In den 
 - `backend/cmd/finly/` ist der Programmeinstieg: Er liest die Konfiguration und startet den Server.
 - `backend/domain/` enthält die Datenmodelle.
 - `backend/services/` enthält die Geschäftsregeln, die Weboberfläche und API gemeinsam nutzen, ohne HTTP und SQL.
-- `backend/storage/` speichert Konten, Sitzungen und begonnene Anmeldungen in SQLite.
-- `backend/auth/` enthält die Anmeldung mit Pocket ID und die API-Token.
+- `backend/storage/` speichert Konten in SQLite und verbindet sie mit den Sitzungen von `appkit`.
+- `backend/auth/` enthält die API-Token.
+- Anmeldung, Sitzungen, Navigation, Login-Seite, Icons, Schriften und das gemeinsame Design kommen aus der Library [`appkit`](https://github.com/comhendrik/appkit).
 - `backend/web/` enthält Routen, Middleware, Handler und die Aufbereitung für die Templates.
 - `frontend/templates/` enthält die HTML-Templates: `index.html` ist der gemeinsame Rahmen, dazu kommt eine Datei je Ansicht. `partials.html` enthält gemeinsam genutzte Teile.
-- `frontend/static/` enthält Styles und JavaScript. Einen Build-Schritt gibt es nicht.
+- `frontend/static/` enthält eigene Styles und JavaScript. Einen Build-Schritt gibt es nicht.

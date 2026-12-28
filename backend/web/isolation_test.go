@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/comhendrik/appkit/authtest"
 )
 
 // Several requests of two accounts at once must neither mix the accounts nor
@@ -19,7 +21,7 @@ func TestParallelRequestsKeepAccountsApart(t *testing.T) {
 	clients := make(map[string]*http.Client)
 	tokens := make(map[string]string)
 	for _, name := range names {
-		fake.subject, fake.username = "sub-"+name, name
+		fake.SetUser(authtest.User{Subject: "sub-" + name, Username: name})
 		clients[name] = browser()
 		request(t, clients[name], "GET", base+"/auth/login", nil)
 		_, _, page := request(t, clients[name], "POST", base+"/settings/api-key", nil)

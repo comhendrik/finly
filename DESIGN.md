@@ -1,6 +1,6 @@
 # Finly Designsystem
 
-Dieses Dokument hält die visuelle Sprache und die UI-Regeln von Finly fest. Es dient als Grundlage, wenn bestehende Ansichten erweitert oder neue Screens gestaltet werden. Die produktive Oberfläche liegt in `frontend/templates/`; die Styles stehen in `frontend/static/app.css`.
+Dieses Dokument hält die visuelle Sprache und die UI-Regeln von Finly fest. Es dient als Grundlage, wenn bestehende Ansichten erweitert oder neue Screens gestaltet werden. Die produktive Oberfläche liegt in `frontend/templates/`; die gemeinsamen Styles kommen als `/ui/kit.css` aus [`appkit`](https://github.com/comhendrik/appkit), eigene Ergänzungen stehen in `frontend/static/app.css`.
 
 ## Gestaltungsziel
 
@@ -20,20 +20,20 @@ Für Navigation und Aktionen werden einfache Linienicons im Lucide-Stil verwende
 
 ## Farbpalette
 
-Alle Farben stehen als CSS-Variablen am Anfang von `frontend/static/app.css`, je einmal für das helle und das dunkle Design. Komponenten verwenden nur diese Variablen, keine festen Farbwerte. Ausnahmen sind Weiß auf gefüllten Farbflächen und Schatten.
+Die Farben sind CSS-Variablen, je einmal für das helle und das dunkle Design. Gemeinsame Farben und Grundfarben stehen in `kit.css` von `appkit`, `--label`, `--faint`, `--danger-wash` und die Diagrammfarben am Anfang von `frontend/static/app.css`. Komponenten verwenden nur diese Variablen, keine festen Farbwerte. Ausnahmen sind Weiß auf gefüllten Farbflächen und Schatten.
 
 | Rolle | Variable | Hell | Dunkel |
 | --- | --- | --- | --- |
 | Primärer Text | `--ink` | `#202a34` | `#e8edf0` |
-| Sekundärer Text, Beschriftungen | `--ink-soft`, `--label` | `#53616a`, `#74818a` | `#c5cfd6`, `#b0bcc5` |
-| Hinweise, Metadaten | `--muted`, `--faint` | `#87929e`, `#a0aab1` | `#a3b0ba`, `#8b99a4` |
+| Sekundärer Text, Beschriftungen | `--ink-soft`, `--label` | `#53616a`, `#64717c` | `#c5cfd6`, `#a3b0ba` |
+| Hinweise, Metadaten | `--muted`, `--faint` | `#64717c`, `#a0aab1` | `#a3b0ba`, `#8b99a4` |
 | Seitenhintergrund | `--canvas` | `#f7f8f8` | `#12181d` |
 | Karten und Eingaben | `--surface` | `#ffffff` | `#1b232a` |
 | Abgesetzte Flächen, Leisten | `--sunken`, `--track` | `#f5f8f7`, `#edf3f1` | `#232d35`, `#2c3741` |
-| Ränder und Trennlinien | `--line` | `#e9edef` | `#323e48` |
-| Fixkosten | `--orange-text`, `--orange-soft` | `#d09c53`, `#fcf3e8` | `#f3c48c`, `#3a2a17` |
-| Budgets und Kategorien | `--purple-text`, `--purple-soft` | `#8975d1`, `#f0edfc` | `#c4b5fd`, `#2b2547` |
-| Fehler und Löschen | `--danger-text`, `--danger-soft`, `--danger-fill` | `#9a2e38`, `#fff3f3`, `#b63d49` | `#ffb3b9`, `#36191d`, `#b63d49` |
+| Ränder und Trennlinien | `--line` | `#e6ebed` | `#323e48` |
+| Fixkosten | `--orange-text`, `--orange-soft` | `#8a5514`, `#fcf3e8` | `#f3c48c`, `#3a2a17` |
+| Budgets und Kategorien | `--purple-text`, `--purple-soft` | `#6a54b8`, `#f0edfc` | `#c4b5fd`, `#2b2547` |
+| Fehler und Löschen | `--danger-text`, `--danger-soft`, `--danger-fill` | `#9a2e38`, `#fff5f5`, `#b63d49` | `#ffb3b9`, `#36191d`, `#b63d49` |
 
 ### Grundfarbe
 
@@ -125,7 +125,7 @@ Neue Komponenten sollen anhand des tatsächlichen Platzbedarfs umbrechen und dü
 
 ## Gestaltungsregeln für neue Ansichten
 
-1. Verwende zuerst die vorhandenen Tokens und Komponenten aus `frontend/static/app.css`.
+1. Verwende zuerst die vorhandenen Tokens und Komponenten aus `appkit`, dann die aus `frontend/static/app.css`.
 2. Ordne Inhalte nach Aufgaben und Informationshierarchie, nicht nach dekorativer Symmetrie.
 3. Zeige die wichtigste Zahl oder nächste Aktion früh und gut lesbar.
 4. Verwende Petrol für primäre Aktionen und aktive Zustände; reserviere Rot für Fehler und destruktive Aktionen.
@@ -136,13 +136,13 @@ Neue Komponenten sollen anhand des tatsächlichen Platzbedarfs umbrechen und dü
 
 ## Referenzen im Repository
 
-- Gemeinsame Styles und responsive Regeln: [`frontend/static/app.css`](frontend/static/app.css)
-- Seitenrahmen mit Hauptnavigation: [`frontend/templates/index.html`](frontend/templates/index.html)
+- Gemeinsames Design, Navigation und Anmeldung: [`appkit`](https://github.com/comhendrik/appkit)
+- Eigene Styles und responsive Regeln: [`frontend/static/app.css`](frontend/static/app.css)
+- Seitenrahmen: [`frontend/templates/index.html`](frontend/templates/index.html)
 - Übersicht: [`frontend/templates/overview.html`](frontend/templates/overview.html)
 - Statistik: [`frontend/templates/analytics.html`](frontend/templates/analytics.html)
 - Monatsabschluss: [`frontend/templates/closing.html`](frontend/templates/closing.html)
 - Einstellungen: [`frontend/templates/settings.html`](frontend/templates/settings.html)
 - Konto: [`frontend/templates/account.html`](frontend/templates/account.html)
 - Gemeinsame Bausteine: [`frontend/templates/partials.html`](frontend/templates/partials.html)
-- Anmeldung: [`frontend/templates/login.html`](frontend/templates/login.html)
 - Verhalten der Oberfläche: [`frontend/static/app.js`](frontend/static/app.js)

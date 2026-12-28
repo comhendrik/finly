@@ -1,25 +1,15 @@
 <!doctype html>
 <html lang="de" data-appearance="{{.Appearance.Theme}}" data-accent="{{.Appearance.Accent}}">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Finly – Monatsübersicht</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">{{template "appearance-head"}}<script src="https://unpkg.com/lucide@latest"></script>
+{{template "ui-head" "Monatsübersicht"}}
 </head>
-<body><div class="shell">
-<header class="topbar app-navbar">
-<a class="brand" href="/" aria-label="Finly Gesamtübersicht"><span class="brand-mark"><i data-lucide="wallet"></i></span><span>finly<span class="brand-dot">.</span></span></a>
-<nav class="main-nav" aria-label="Hauptnavigation">
-<a class="nav-link {{if and (ne .Tab "settings") (ne .Tab "analytics") (ne .Tab "account") (ne .Tab "closing")}}active{{end}}" href="/" aria-label="Übersicht" title="Übersicht"><i data-lucide="layout-dashboard"></i><span>Übersicht</span></a>
-<a class="nav-link {{if eq .Tab "analytics"}}active{{end}}" href="/?tab=analytics" aria-label="Statistik" title="Statistik"><i data-lucide="chart-no-axes-combined"></i><span>Statistik</span></a>
-<a class="nav-link {{if or (eq .Tab "settings") (eq .Tab "closing")}}active{{end}}" href="/?tab=settings" aria-label="Einstellungen" title="Einstellungen"><i data-lucide="settings-2"></i><span>Einstellungen</span></a>
-<a class="nav-link {{if eq .Tab "account"}}active{{end}}" href="/?tab=account" aria-label="Konto verwalten" title="Konto verwalten"><i data-lucide="user-round"></i><span>Konto</span></a>
-<form action="/logout" method="post"><button class="nav-link logout-link" type="submit">Abmelden</button></form>
-</nav>
-{{if ne .Tab "account"}}<div class="month-switch"><span><i data-lucide="calendar-days"></i><strong>{{.MonthLabel}}</strong></span></div>{{end}}
-</header>
+<body>
+{{$active := .Tab}}{{if eq .Tab "closing"}}{{$active = "settings"}}{{end}}
+{{if eq .Tab "account"}}{{template "ui-navbar" (uiNavbar $active)}}{{else}}{{template "ui-navbar" (uiNavbar $active "calendar-days" .MonthLabel)}}{{end}}
 <main class="main"><div class="content"><div class="page-heading"><div><h1>{{if eq .Tab "settings"}}Einstellungen{{else if eq .Tab "account"}}Konto verwalten{{else if eq .Tab "analytics"}}Statistik{{else if eq .Tab "closing"}}Monatsabschluss{{else}}Gesamtübersicht{{end}}</h1></div></div>
-{{if .Flash}}<div class="toast"><i data-lucide="circle-check"></i>{{.Flash}}</div>{{end}}
-{{if .AccountError}}<div class="login-error account-message">{{if eq .AccountError "confirm-delete"}}Der eingegebene Benutzername stimmt nicht. Das Konto wurde nicht gelöscht.{{else if eq .AccountError "invalid-month-range"}}Bitte wähle eine gültige Monatsspanne von höchstens 240 Monaten.{{else if eq .AccountError "confirm-import"}}Bitte bestätige, dass die in der Datei enthaltenen Monate ersetzt werden.{{else}}Die JSON-Datei ist ungültig oder kann nicht gelesen werden.{{end}}</div>{{end}}
-{{if .AccountNotice}}<div class="toast"><i data-lucide="circle-check"></i>{{if eq .AccountNotice "imported"}}Daten importiert. Die enthaltenen Monate wurden ersetzt.{{end}}</div>{{end}}
+{{if .Flash}}<div class="toast">{{template "ui-icon" "circle-check"}}{{.Flash}}</div>{{end}}
+{{if .AccountError}}<div class="error" role="alert">{{if eq .AccountError "confirm-delete"}}Der eingegebene Benutzername stimmt nicht. Das Konto wurde nicht gelöscht.{{else if eq .AccountError "invalid-month-range"}}Bitte wähle eine gültige Monatsspanne von höchstens 240 Monaten.{{else if eq .AccountError "confirm-import"}}Bitte bestätige, dass die in der Datei enthaltenen Monate ersetzt werden.{{else}}Die JSON-Datei ist ungültig oder kann nicht gelesen werden.{{end}}</div>{{end}}
+{{if .AccountNotice}}<div class="toast">{{template "ui-icon" "circle-check"}}{{if eq .AccountNotice "imported"}}Daten importiert. Die enthaltenen Monate wurden ersetzt.{{end}}</div>{{end}}
 {{if eq .Tab "analytics"}}
 {{template "analytics" .}}
 {{else if eq .Tab "closing"}}{{template "closing" .}}
@@ -28,5 +18,5 @@
 {{else if eq .Tab "settings"}}{{template "settings" .}}{{else}}
 {{template "overview" .}}
 {{end}}
-</div></main></div><script src="/static/app.js?v=1"></script><script src="/static/appearance.js?v=1"></script>
+</div></main><script src="/static/app.js"></script>
 </body></html>
