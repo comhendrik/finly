@@ -6,12 +6,12 @@
 </head>
 <body><div class="shell">
 <header class="topbar app-navbar">
-<a class="brand" href="/?month={{.MonthKey}}" aria-label="Finly Gesamtübersicht"><span class="brand-mark"><i data-lucide="wallet"></i></span><span>finly<span class="brand-dot">.</span></span></a>
+<a class="brand" href="/" aria-label="Finly Gesamtübersicht"><span class="brand-mark"><i data-lucide="wallet"></i></span><span>finly<span class="brand-dot">.</span></span></a>
 <nav class="main-nav" aria-label="Hauptnavigation">
-<a class="nav-link {{if and (ne .Tab "settings") (ne .Tab "analytics") (ne .Tab "account") (ne .Tab "closing")}}active{{end}}" href="/?month={{.MonthKey}}" aria-label="Übersicht" title="Übersicht"><i data-lucide="layout-dashboard"></i><span>Übersicht</span></a>
-<a class="nav-link {{if eq .Tab "analytics"}}active{{end}}" href="/?month={{.MonthKey}}&tab=analytics" aria-label="Statistik" title="Statistik"><i data-lucide="chart-no-axes-combined"></i><span>Statistik</span></a>
-<a class="nav-link {{if or (eq .Tab "settings") (eq .Tab "closing")}}active{{end}}" href="/?month={{.MonthKey}}&tab=settings" aria-label="Einstellungen" title="Einstellungen"><i data-lucide="settings-2"></i><span>Einstellungen</span></a>
-<a class="nav-link {{if eq .Tab "account"}}active{{end}}" href="/?month={{.MonthKey}}&tab=account" aria-label="Konto verwalten" title="Konto verwalten"><i data-lucide="user-round"></i><span>Konto</span></a>
+<a class="nav-link {{if and (ne .Tab "settings") (ne .Tab "analytics") (ne .Tab "account") (ne .Tab "closing")}}active{{end}}" href="/" aria-label="Übersicht" title="Übersicht"><i data-lucide="layout-dashboard"></i><span>Übersicht</span></a>
+<a class="nav-link {{if eq .Tab "analytics"}}active{{end}}" href="/?tab=analytics" aria-label="Statistik" title="Statistik"><i data-lucide="chart-no-axes-combined"></i><span>Statistik</span></a>
+<a class="nav-link {{if or (eq .Tab "settings") (eq .Tab "closing")}}active{{end}}" href="/?tab=settings" aria-label="Einstellungen" title="Einstellungen"><i data-lucide="settings-2"></i><span>Einstellungen</span></a>
+<a class="nav-link {{if eq .Tab "account"}}active{{end}}" href="/?tab=account" aria-label="Konto verwalten" title="Konto verwalten"><i data-lucide="user-round"></i><span>Konto</span></a>
 <form action="/logout" method="post"><button class="nav-link logout-link" type="submit">Abmelden</button></form>
 </nav>
 {{if ne .Tab "account"}}<div class="month-switch"><span><i data-lucide="calendar-days"></i><strong>{{.MonthLabel}}</strong></span></div>{{end}}

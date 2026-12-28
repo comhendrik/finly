@@ -9,7 +9,7 @@ import (
 
 // Overview holds the figures of the active month.
 type Overview struct {
-	Income, FixedTotal, FreeTotal, BudgetTotal      float64
+	Income, FixedTotal, BudgetTotal                 float64
 	SpentTotal, StandardSpent, Remaining, Carryover float64
 	FixedCosts                                      []domain.FixedCost
 	Budgets                                         []domain.Budget
@@ -36,8 +36,7 @@ func BuildOverview(state *domain.Store) Overview {
 		overview.StandardSpent += expense.Amount
 	}
 	overview.SpentTotal += overview.StandardSpent
-	overview.FreeTotal = overview.Income + overview.Carryover - overview.FixedTotal
-	overview.Remaining = Cents(overview.FreeTotal - overview.SpentTotal)
+	overview.Remaining = Cents(overview.Income + overview.Carryover - overview.FixedTotal - overview.SpentTotal)
 	return overview
 }
 

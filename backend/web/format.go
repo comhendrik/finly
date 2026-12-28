@@ -32,14 +32,6 @@ func periodLabel(key string) string {
 	return monthLabel(month)
 }
 
-func monthShort(month time.Time) string {
-	names := []string{
-		"Jan", "Feb", "Mär", "Apr", "Mai", "Jun",
-		"Jul", "Aug", "Sep", "Okt", "Nov", "Dez",
-	}
-	return fmt.Sprintf("%s %d", names[month.Month()-1], month.Year())
-}
-
 func parseAmount(raw string) float64 {
 	value, _ := strconv.ParseFloat(strings.ReplaceAll(raw, ",", "."), 64)
 	return value

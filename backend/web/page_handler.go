@@ -13,7 +13,7 @@ import (
 
 type Page struct {
 	services.Overview
-	MonthKey, MonthLabel, MonthShort, NextMonthLabel, Tab          string
+	MonthKey, MonthLabel, Tab                                      string
 	AnalyticsPeriod, AnalyticsLabel, AnalyticsMonth, AnalyticsYear string
 	APIMappings                                                    []domain.APIMapping
 	Statistics                                                     services.Statistics
@@ -45,8 +45,6 @@ func (s *Server) home(c *gin.Context) {
 		Overview:         services.BuildOverview(state),
 		MonthKey:         state.ActiveMonth,
 		MonthLabel:       monthLabel(month),
-		MonthShort:       monthShort(month),
-		NextMonthLabel:   monthLabel(month.AddDate(0, 1, 0)),
 		Tab:              normalizeTab(c.Query("tab")),
 		Flash:            c.Query("saved"),
 		APIMappings:      state.APIMappings,
