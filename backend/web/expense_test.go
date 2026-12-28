@@ -1,9 +1,11 @@
-package backend
+package web
 
 import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"finly/backend/domain"
 )
 
 func TestGermanMoney(t *testing.T) {
@@ -28,9 +30,9 @@ func TestExpensesAndCategoriesAcrossMonths(t *testing.T) {
 			t.Fatalf("%s returned %d, want %d: %s", path, status, want, body)
 		}
 	}
-	month := func(key string) MonthData {
+	month := func(key string) domain.MonthData {
 		t.Helper()
-		loaded, err := app.loadAccount("neu")
+		loaded, err := app.LoadAccount("neu")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -51,7 +53,7 @@ func TestExpensesAndCategoriesAcrossMonths(t *testing.T) {
 		return url.Values{"name": {name}, "amount": {amount}, "date": {date}, "category": {category}}
 	}
 	post(200, path, edit("Edeka Markt", "1234.5", "2026-01-05", "Essen"))
-	want := Expense{ID: food.Expenses[0].ID, Name: "Edeka Markt", Amount: 1234.5, Date: "2026-01-05", Category: "Essen"}
+	want := domain.Expense{ID: food.Expenses[0].ID, Name: "Edeka Markt", Amount: 1234.5, Date: "2026-01-05", Category: "Essen"}
 	if got := month("2026-01").Budgets[0].Expenses; len(got) != 2 || got[0] != want {
 		t.Fatalf("expense not edited in place: %+v", got)
 	}

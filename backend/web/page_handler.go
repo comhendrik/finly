@@ -1,4 +1,4 @@
-package backend
+package web
 
 import (
 	"net/http"
@@ -6,11 +6,38 @@ import (
 	"strings"
 	"time"
 
+	"finly/backend/domain"
 	"finly/backend/services"
 	"github.com/gin-gonic/gin"
 )
 
-func (a *App) home(c *gin.Context) {
+type Page struct {
+	services.Overview
+	MonthKey, MonthLabel, MonthShort, NextMonthLabel, Tab          string
+	AnalyticsPeriod, AnalyticsLabel, AnalyticsMonth, AnalyticsYear string
+	APIMappings                                                    []domain.APIMapping
+	Statistics                                                     services.Statistics
+	Charts                                                         services.ChartData
+	Closing                                                        *services.ClosingSummary
+	Flash                                                          string
+	APIKeyConfigured                                               bool
+	APIKeyCreatedAt                                                string
+	AccountUsername                                                string
+	AccountError                                                   string
+	AccountNotice                                                  string
+	Appearance                                                     domain.Appearance
+	Today                                                          string
+	Themes, Accents                                                []services.Choice
+}
+
+// expenseForm is the data of the template that edits one expense.
+type expenseForm struct {
+	Expense  domain.Expense
+	Category string
+	Budgets  []domain.Budget
+}
+
+func (s *Server) home(c *gin.Context) {
 	current := currentAccount(c)
 	state := &current.State
 	month := parseMonth(state.ActiveMonth)

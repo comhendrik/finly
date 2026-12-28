@@ -64,3 +64,8 @@ type AuthConfig struct {
 	APIKeyHash      string `json:"api_key_hash,omitempty"`
 	APIKeyCreatedAt string `json:"api_key_created_at,omitempty"`
 }
+
+// Identity is a user as confirmed by Pocket ID.
+type Identity struct {
+	Issuer, Subject, Username string
+}

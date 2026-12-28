@@ -1,4 +1,4 @@
-package backend
+package web
 
 import (
 	"fmt"
@@ -75,7 +75,7 @@ func TestParallelRequestsKeepAccountsApart(t *testing.T) {
 	group.Wait()
 
 	for _, name := range names {
-		loaded, err := app.loadAccount(name)
+		loaded, err := app.LoadAccount(name)
 		if err != nil {
 			t.Fatal(err)
 		}

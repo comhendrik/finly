@@ -1,4 +1,4 @@
-package backend
+package web
 
 import (
 	"encoding/json"
@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"finly/backend/domain"
 )
 
 func TestSettingsAndAPIMappings(t *testing.T) {
@@ -22,9 +24,9 @@ func TestSettingsAndAPIMappings(t *testing.T) {
 		}
 		return body
 	}
-	state := func() Store {
+	state := func() domain.Store {
 		t.Helper()
-		loaded, err := app.loadAccount("neu")
+		loaded, err := app.LoadAccount("neu")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -66,8 +68,8 @@ func TestSettingsAndAPIMappings(t *testing.T) {
 		}
 		defer response.Body.Close()
 		var reply struct {
-			Month   string  `json:"month"`
-			Expense Expense `json:"expense"`
+			Month   string         `json:"month"`
+			Expense domain.Expense `json:"expense"`
 		}
 		json.NewDecoder(response.Body).Decode(&reply)
 		return response.StatusCode, reply.Month, reply.Expense.Category

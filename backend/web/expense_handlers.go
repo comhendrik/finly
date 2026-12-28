@@ -1,10 +1,11 @@
-package backend
+package web
 
 import (
 	"errors"
 	"net/http"
 	"strings"
 
+	"finly/backend/domain"
 	"finly/backend/services"
 	"github.com/gin-gonic/gin"
 )
@@ -13,26 +14,26 @@ func expenseFromForm(c *gin.Context) services.ExpenseInput {
 	return services.ExpenseInput{Name: c.PostForm("name"), Amount: parseAmount(c.PostForm("amount")), Date: c.PostForm("date"), Category: c.PostForm("category")}
 }
 
-func (a *App) addExpense(c *gin.Context) {
+func (s *Server) addExpense(c *gin.Context) {
 	input := expenseFromForm(c)
 	if strings.TrimSpace(input.Name) == "" || input.Amount <= 0 {
 		redirectAfterSave(c)
 		return
 	}
-	finishExpenseChange(c, a.change(c, func(state *Store) error {
+	finishExpenseChange(c, s.change(c, func(state *domain.Store) error {
 		_, err := services.CreateExpense(state, input)
 		return err
 	}))
 }
 
-func (a *App) updateExpense(c *gin.Context) {
-	finishExpenseChange(c, a.change(c, func(state *Store) error {
+func (s *Server) updateExpense(c *gin.Context) {
+	finishExpenseChange(c, s.change(c, func(state *domain.Store) error {
 		return services.UpdateExpense(state, c.Param("id"), expenseFromForm(c))
 	}))
 }
 
-func (a *App) deleteExpense(c *gin.Context) {
-	finishExpenseChange(c, a.change(c, func(state *Store) error {
+func (s *Server) deleteExpense(c *gin.Context) {
+	finishExpenseChange(c, s.change(c, func(state *domain.Store) error {
 		services.DeleteExpense(state, c.Param("id"))
 		return nil
 	}))

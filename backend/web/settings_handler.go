@@ -1,14 +1,15 @@
-package backend
+package web
 
 import (
 	"errors"
 	"net/http"
 
+	"finly/backend/domain"
 	"finly/backend/services"
 	"github.com/gin-gonic/gin"
 )
 
-func (a *App) saveSettings(c *gin.Context) {
+func (s *Server) saveSettings(c *gin.Context) {
 	if err := c.Request.ParseForm(); err != nil {
 		c.String(http.StatusBadRequest, "invalid form data")
 		return
@@ -30,7 +31,7 @@ func (a *App) saveSettings(c *gin.Context) {
 		Budgets:    readEdits(values, "budget", "name", amount),
 		Mappings:   readEdits(values, "mapping", "category", mapping),
 	}
-	err := a.change(c, func(state *Store) error { return services.UpdateSettings(state, input) })
+	err := s.change(c, func(state *domain.Store) error { return services.UpdateSettings(state, input) })
 	switch {
 	case errors.Is(err, services.ErrInvalidPattern):
 		c.String(http.StatusBadRequest, "Ungültiges Regex-Muster im API-Mapping.")
@@ -68,9 +69,9 @@ func readEdits[T any](values formLists, kind, field string, row func(prefix stri
 	return edits
 }
 
-func (a *App) setActiveMonth(c *gin.Context) {
+func (s *Server) setActiveMonth(c *gin.Context) {
 	month := c.PostForm("active_month")
-	err := a.change(c, func(state *Store) error {
+	err := s.change(c, func(state *domain.Store) error {
 		return services.ChangeActiveMonth(state, month, c.PostForm("skip_closing") == "yes")
 	})
 	switch {
@@ -85,8 +86,8 @@ func (a *App) setActiveMonth(c *gin.Context) {
 	}
 }
 
-func (a *App) deleteMonthData(c *gin.Context) {
-	err := a.change(c, func(state *Store) error { return services.DeleteMonth(state, c.PostForm("month")) })
+func (s *Server) deleteMonthData(c *gin.Context) {
+	err := s.change(c, func(state *domain.Store) error { return services.DeleteMonth(state, c.PostForm("month")) })
 	switch {
 	case errors.Is(err, services.ErrInvalidMonth):
 		c.String(http.StatusBadRequest, "invalid month")

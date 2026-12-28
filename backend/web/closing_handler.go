@@ -1,15 +1,16 @@
-package backend
+package web
 
 import (
 	"errors"
 	"net/http"
 	"net/url"
 
+	"finly/backend/domain"
 	"finly/backend/services"
 	"github.com/gin-gonic/gin"
 )
 
-func (a *App) closeMonth(c *gin.Context) {
+func (s *Server) closeMonth(c *gin.Context) {
 	month, next := c.PostForm("month"), c.PostForm("next")
 	input := services.ClosingInput{Month: month, Next: next, Remaining: parseAmount(c.PostForm("remaining")), Action: c.PostForm("action")}
 	categories := c.PostFormArray("expense_category")
@@ -18,7 +19,7 @@ func (a *App) closeMonth(c *gin.Context) {
 			input.Categories = append(input.Categories, services.ExpenseCategory{ExpenseID: id, Category: categories[i]})
 		}
 	}
-	err := a.change(c, func(state *Store) error { return services.CloseMonth(state, input) })
+	err := s.change(c, func(state *domain.Store) error { return services.CloseMonth(state, input) })
 	switch {
 	case errors.Is(err, services.ErrNotClosable):
 		// Probably sent twice: the month is already closed.

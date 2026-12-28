@@ -1,9 +1,11 @@
-package backend
+package web
 
 import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"finly/backend/domain"
 
 	"finly/backend/services"
 )
@@ -21,9 +23,9 @@ func TestClosingAMonth(t *testing.T) {
 		}
 		return body
 	}
-	state := func() Store {
+	state := func() domain.Store {
 		t.Helper()
-		loaded, err := app.loadAccount("neu")
+		loaded, err := app.LoadAccount("neu")
 		if err != nil {
 			t.Fatal(err)
 		}

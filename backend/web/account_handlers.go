@@ -1,4 +1,4 @@
-package backend
+package web
 
 import (
 	"encoding/json"
@@ -7,25 +7,26 @@ import (
 	"net/http"
 	"strings"
 
+	"finly/backend/domain"
 	"finly/backend/services"
 	"github.com/gin-gonic/gin"
 )
 
-func (a *App) deleteAccount(c *gin.Context) {
+func (s *Server) deleteAccount(c *gin.Context) {
 	current := currentAccount(c)
 	if !strings.EqualFold(strings.TrimSpace(c.PostForm("confirm_username")), current.Username) {
 		redirectAccountError(c, "confirm-delete")
 		return
 	}
-	if _, err := a.db.Exec(`DELETE FROM finly_users WHERE username_key = ?`, current.Key); err != nil {
+	if err := s.db.DeleteAccount(current.Key); err != nil {
 		c.String(http.StatusInternalServerError, "Konto konnte nicht gelöscht werden.")
 		return
 	}
-	a.clearCookie(c, sessionCookie, "/")
+	s.clearCookie(c, sessionCookie, "/")
 	c.Redirect(http.StatusSeeOther, "/login?deleted=1")
 }
 
-func (a *App) exportAccountData(c *gin.Context) {
+func (s *Server) exportAccountData(c *gin.Context) {
 	export, err := services.ExportData(&currentAccount(c).State, c.Query("from_month"), c.Query("to_month"))
 	if err != nil {
 		redirectAccountError(c, "invalid-month-range")
@@ -43,7 +44,7 @@ func (a *App) exportAccountData(c *gin.Context) {
 	c.Data(http.StatusOK, "application/json; charset=utf-8", contents)
 }
 
-func (a *App) importAccountData(c *gin.Context) {
+func (s *Server) importAccountData(c *gin.Context) {
 	if c.PostForm("replace_months") != "yes" {
 		redirectAccountError(c, "confirm-import")
 		return
@@ -60,7 +61,7 @@ func (a *App) importAccountData(c *gin.Context) {
 		return
 	}
 
-	err = a.change(c, func(state *Store) error {
+	err = s.change(c, func(state *domain.Store) error {
 		services.ApplyDataExport(state, export)
 		return nil
 	})

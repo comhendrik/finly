@@ -1,4 +1,4 @@
-package backend
+package web
 
 import (
 	"net/url"
@@ -7,7 +7,7 @@ import (
 )
 
 func TestAppearanceIsValidatedAndMerged(t *testing.T) {
-	app, fake, base := setupLoginTest(t)
+	_, fake, base := setupLoginTest(t)
 	fake.subject, fake.username = "sub-1", "neu"
 	client := browser()
 	expectPage := func(theme, accent string) {
@@ -33,9 +33,6 @@ func TestAppearanceIsValidatedAndMerged(t *testing.T) {
 	save(204, url.Values{"accent": {"blue"}})
 	for _, form := range []url.Values{{}, {"theme": {"pink"}}, {"accent": {""}}, {"theme": {"light"}, "accent": {"unknown"}}} {
 		save(400, form)
-	}
-	if err := app.load(); err != nil {
-		t.Fatal(err)
 	}
 	expectPage("dark", "blue")
 	if _, _, body := request(t, client, "POST", base+"/settings/api-key", nil); !strings.Contains(body, `data-appearance="dark" data-accent="blue"`) {

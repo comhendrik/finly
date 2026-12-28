@@ -1,4 +1,4 @@
-package backend
+package web
 
 import (
 	"encoding/json"
@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"finly/backend/auth"
+	"finly/backend/domain"
 	"finly/backend/services"
 	"github.com/gin-gonic/gin"
 )
@@ -34,7 +36,7 @@ func filterAmountText(raw string) string {
 	return filtered.String()
 }
 
-func (a *App) apiCreateExpense(c *gin.Context) {
+func (s *Server) apiCreateExpense(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	decoder := json.NewDecoder(c.Request.Body)
 	decoder.DisallowUnknownFields()
@@ -60,9 +62,9 @@ func (a *App) apiCreateExpense(c *gin.Context) {
 			return
 		}
 	}
-	var expense Expense
+	var expense domain.Expense
 	var month string
-	err := a.change(c, func(state *Store) (err error) {
+	err := s.change(c, func(state *domain.Store) (err error) {
 		month = state.ActiveMonth
 		expense, err = services.CreateExpense(state, services.ExpenseInput{
 			Name: request.Name, Amount: amount, Date: request.Date, Category: services.MappedCategory(state, request.Name),
@@ -84,15 +86,15 @@ func (a *App) apiCreateExpense(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"id": expense.ID, "month": month, "type": typeName, "expense": expense})
 }
 
-func (a *App) createAPIKey(c *gin.Context) {
+func (s *Server) createAPIKey(c *gin.Context) {
 	current := currentAccount(c)
-	token, hash, err := current.signJWT(time.Now())
+	token, hash, err := auth.CreateToken(current.Username, current.State.Auth, time.Now())
 	if err != nil {
 		c.String(http.StatusInternalServerError, "API-Key konnte nicht erstellt werden.")
 		return
 	}
 	createdAt := time.Now().UTC().Format(time.RFC3339)
-	if err := a.storeAPIKey(c, hash, createdAt); err != nil {
+	if err := s.storeAPIKey(c, hash, createdAt); err != nil {
 		c.String(http.StatusInternalServerError, "API-Key konnte nicht gespeichert werden.")
 		return
 	}
@@ -103,16 +105,16 @@ func (a *App) createAPIKey(c *gin.Context) {
 	c.HTML(http.StatusOK, "api_key_created.html", gin.H{"Appearance": appearance, "Token": token, "ExpiresAt": time.Now().AddDate(1, 0, 0).UTC().Format(time.RFC3339)})
 }
 
-func (a *App) revokeAPIKey(c *gin.Context) {
-	if err := a.storeAPIKey(c, "", ""); err != nil {
+func (s *Server) revokeAPIKey(c *gin.Context) {
+	if err := s.storeAPIKey(c, "", ""); err != nil {
 		c.String(http.StatusInternalServerError, "API-Key konnte nicht entfernt werden.")
 		return
 	}
 	c.Redirect(http.StatusSeeOther, "/?tab=settings&saved=API-Key+entfernt")
 }
 
-func (a *App) storeAPIKey(c *gin.Context, hash, createdAt string) error {
-	return a.change(c, func(state *Store) error {
+func (s *Server) storeAPIKey(c *gin.Context, hash, createdAt string) error {
+	return s.change(c, func(state *domain.Store) error {
 		state.Auth.APIKeyHash, state.Auth.APIKeyCreatedAt = hash, createdAt
 		return nil
 	})

@@ -1,15 +1,16 @@
-package backend
+package web
 
 import (
 	"net/http"
 
+	"finly/backend/domain"
 	"finly/backend/services"
 	"github.com/gin-gonic/gin"
 )
 
 // saveAppearance changes only the submitted values, so that two devices do not
 // overwrite each other's choice.
-func (a *App) saveAppearance(c *gin.Context) {
+func (s *Server) saveAppearance(c *gin.Context) {
 	theme, hasTheme := c.GetPostForm("theme")
 	accent, hasAccent := c.GetPostForm("accent")
 	if !hasTheme && !hasAccent ||
@@ -18,7 +19,7 @@ func (a *App) saveAppearance(c *gin.Context) {
 		c.String(http.StatusBadRequest, "invalid appearance")
 		return
 	}
-	err := a.change(c, func(state *Store) error {
+	err := s.change(c, func(state *domain.Store) error {
 		if hasTheme {
 			state.Appearance.Theme = theme
 		}

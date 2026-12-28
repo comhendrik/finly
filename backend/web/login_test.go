@@ -1,4 +1,4 @@
-package backend
+package web
 
 import (
 	"crypto"
@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"finly/backend/auth"
+	"finly/backend/storage"
 	"github.com/gin-gonic/gin"
 )
 
@@ -78,23 +80,41 @@ func newFakePocketID(t *testing.T) *fakePocketID {
 	return fake
 }
 
-func setupLoginTest(t *testing.T) (*App, *fakePocketID, string) {
-	db, err := openDatabase(filepath.Join(t.TempDir(), "data", "finly.db"))
+// testApp gives tests direct access to the database behind a server.
+type testApp struct {
+	*storage.DB
+	path string
+	raw  *sql.DB
+}
+
+func setupLoginTest(t *testing.T) (*testApp, *fakePocketID, string) {
+	path := filepath.Join(t.TempDir(), "data", "finly.db")
+	db, err := storage.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	app := NewApp(db)
-	if err := app.load(); err != nil {
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
 		t.Fatal(err)
 	}
-	t.Chdir("..")
+	t.Cleanup(func() { raw.Close() })
+	t.Chdir(filepath.Join("..", "..")) // templates are loaded from the project directory
 	gin.SetMode(gin.TestMode)
-	server := httptest.NewServer(app.router())
-	t.Cleanup(server.Close)
+
 	fake := newFakePocketID(t)
-	app.oidc = &oidcClient{issuer: fake.URL, clientID: "finly", clientSecret: "secret", redirectURI: server.URL + "/auth/callback", httpClient: fake.Client()}
-	return app, fake, server.URL
+	server := httptest.NewUnstartedServer(nil)
+	client, err := auth.NewClient(auth.Config{
+		Issuer: fake.URL, ClientID: "finly", ClientSecret: "secret",
+		RedirectURI: "http://" + server.Listener.Addr().String() + "/auth/callback", HTTPClient: fake.Client(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.Config.Handler = NewServer(db, client, false).Router()
+	server.Start()
+	t.Cleanup(server.Close)
+	return &testApp{DB: db, path: path, raw: raw}, fake, server.URL
 }
 
 func mustExec(t *testing.T, db *sql.DB, query string, args ...any) {
@@ -125,10 +145,10 @@ func request(t *testing.T, client *http.Client, method, target string, form url.
 	return response.StatusCode, response.Request.URL.Path, string(body)
 }
 
-func count(t *testing.T, app *App, query string) int {
+func count(t *testing.T, app *testApp, query string) int {
 	t.Helper()
 	var result int
-	if err := app.db.QueryRow(query).Scan(&result); err != nil {
+	if err := app.raw.QueryRow(query).Scan(&result); err != nil {
 		t.Fatal(err)
 	}
 	return result
@@ -163,9 +183,11 @@ func TestAccountsBelongToIdentity(t *testing.T) {
 	}
 
 	// A restart and a rename in Pocket ID keep the account.
-	if err := app.load(); err != nil {
+	restarted, err := storage.Open(app.path)
+	if err != nil {
 		t.Fatal(err)
 	}
+	restarted.Close()
 	fake.username = "renamed"
 	if _, _, body := request(t, browser(), "GET", base+"/auth/login", nil); !strings.Contains(body, "Miete-Test") || !strings.Contains(body, "Edeka") {
 		t.Fatal("renamed user lost the account")
@@ -207,7 +229,7 @@ func TestSessionLifecycle(t *testing.T) {
 	}
 
 	request(t, client, "GET", base+"/auth/login", nil)
-	mustExec(t, app.db, `UPDATE finly_sessions SET expires_at = unixepoch()`)
+	mustExec(t, app.raw, `UPDATE finly_sessions SET expires_at = unixepoch()`)
 	if _, path, _ := request(t, client, "GET", base+"/", nil); path != "/login" {
 		t.Fatal("expired session accepted")
 	}
