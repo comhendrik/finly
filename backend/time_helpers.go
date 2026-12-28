@@ -70,7 +70,3 @@ func germanMoney(value float64) string {
 	}
 	return sign + whole + "," + cents
 }
-
-func newID() string {
-	return strconv.FormatInt(time.Now().UnixNano(), 10)
-}

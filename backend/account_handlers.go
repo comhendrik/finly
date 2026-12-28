@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	exportservice "finly/backend/services"
+	"finly/backend/services"
 	"github.com/gin-gonic/gin"
 )
 
@@ -45,7 +45,7 @@ func (a *App) deleteAccount(c *gin.Context) {
 
 func (a *App) exportAccountData(c *gin.Context) {
 	a.mu.Lock()
-	export, err := exportservice.ExportData(a.data, c.Query("from_month"), c.Query("to_month"), a.defaultsForMonthLocked)
+	export, err := services.ExportData(&a.data, c.Query("from_month"), c.Query("to_month"))
 	a.mu.Unlock()
 	if err != nil {
 		redirectAccountError(c, "invalid-month-range")
@@ -74,32 +74,20 @@ func (a *App) importAccountData(c *gin.Context) {
 		return
 	}
 	defer file.Close()
-	export, err := exportservice.DecodeDataExport(io.LimitReader(file, maxAccountImportBody))
+	export, err := services.DecodeDataExport(io.LimitReader(file, maxAccountImportBody))
 	if err != nil {
 		redirectAccountError(c, "invalid-import-file")
 		return
 	}
 
-	a.mu.Lock()
-	previous := make(map[string]MonthData, len(export.Months))
-	existed := make(map[string]bool, len(export.Months))
-	for key := range export.Months {
-		previous[key], existed[key] = a.data.Months[key]
-	}
-	exportservice.ApplyDataExport(&a.data, export)
-	if err := a.saveLocked(); err != nil {
-		for key := range export.Months {
-			if existed[key] {
-				a.data.Months[key] = previous[key]
-			} else {
-				delete(a.data.Months, key)
-			}
-		}
-		a.mu.Unlock()
+	err = a.change(func(state *Store) error {
+		services.ApplyDataExport(state, export)
+		return nil
+	})
+	if err != nil {
 		c.String(http.StatusInternalServerError, "Daten konnten nicht importiert werden.")
 		return
 	}
-	a.mu.Unlock()
 	c.Redirect(http.StatusSeeOther, "/?tab=account&account_notice=imported")
 }
 

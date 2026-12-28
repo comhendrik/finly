@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"finly/backend/services"
 	"github.com/gin-gonic/gin"
 	"golang.org/x/oauth2"
 )
@@ -169,10 +170,8 @@ func createAccount(tx *sql.Tx, identity oidcIdentity) (string, error) {
 		return "", errors.New("no free username found")
 	}
 
-	state := Store{
-		Months: make(map[string]MonthData), FixedCosts: []FixedCost{},
-		Auth: &AuthConfig{Username: username, JWTSecret: base64.RawStdEncoding.EncodeToString(jwtSecret)},
-	}
+	state := services.NewState(time.Now())
+	state.Auth = &AuthConfig{JWTSecret: base64.RawStdEncoding.EncodeToString(jwtSecret)}
 	contents, err := json.Marshal(state)
 	if err != nil {
 		return "", err

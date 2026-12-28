@@ -23,7 +23,7 @@ type DataExport struct {
 	Months     map[string]domain.MonthData `json:"months"`
 }
 
-func ExportData(state domain.Store, fromRaw, toRaw string, defaults func(string) (float64, []domain.FixedCost)) (DataExport, error) {
+func ExportData(state *domain.Store, fromRaw, toRaw string) (DataExport, error) {
 	from, to, err := ParseMonthRange(fromRaw, toRaw)
 	if err != nil {
 		return DataExport{}, err
@@ -38,21 +38,7 @@ func ExportData(state domain.Store, fromRaw, toRaw string, defaults func(string)
 	}
 	for month := from; !month.After(to); month = month.AddDate(0, 1, 0) {
 		key := month.Format("2006-01")
-		data := state.Months[key]
-		if !data.Initialized {
-			data.Income, data.FixedCosts = defaults(key)
-			data.Initialized = true
-		}
-		if data.Budgets == nil {
-			data.Budgets = []domain.Budget{}
-		}
-		if data.StandardExpenses == nil {
-			data.StandardExpenses = []domain.Expense{}
-		}
-		if data.FixedCosts == nil {
-			data.FixedCosts = []domain.FixedCost{}
-		}
-		result.Months[key] = data
+		result.Months[key] = Month(state, key)
 	}
 	return result, nil
 }

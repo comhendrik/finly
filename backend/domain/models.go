@@ -23,10 +23,9 @@ type Budget struct {
 }
 
 type APIMapping struct {
-	ID         string   `json:"id"`
-	Category   string   `json:"category"`
-	Names      []string `json:"names"`
-	LegacyName string   `json:"name,omitempty"`
+	ID       string   `json:"id"`
+	Category string   `json:"category"`
+	Names    []string `json:"names"`
 }
 
 type MonthData struct {
@@ -47,14 +46,11 @@ type MonthClosing struct {
 }
 
 type Store struct {
-	ActiveMonth string       `json:"active_month,omitempty"`
-	APIMappings []APIMapping `json:"api_mappings,omitempty"`
-	// Income and FixedCosts remain to support imports from older JSON files.
-	Income     float64              `json:"income"`
-	FixedCosts []FixedCost          `json:"fixed_costs"`
-	Months     map[string]MonthData `json:"months"`
-	Auth       *AuthConfig          `json:"auth,omitempty"`
-	Appearance Appearance           `json:"appearance,omitzero"`
+	ActiveMonth string               `json:"active_month,omitempty"`
+	APIMappings []APIMapping         `json:"api_mappings,omitempty"`
+	Months      map[string]MonthData `json:"months"`
+	Auth        *AuthConfig          `json:"auth,omitempty"`
+	Appearance  Appearance           `json:"appearance,omitzero"`
 }
 
 // Appearance holds the chosen theme and base colour. Empty values mean the default.
@@ -64,7 +60,6 @@ type Appearance struct {
 }
 
 type AuthConfig struct {
-	Username        string `json:"username"`
 	JWTSecret       string `json:"jwt_secret"`
 	APIKeyHash      string `json:"api_key_hash,omitempty"`
 	APIKeyCreatedAt string `json:"api_key_created_at,omitempty"`

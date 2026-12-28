@@ -12,6 +12,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// createExpenseRequest accepts a month, budget and category for compatibility
+// with the documented format, but ignores them.
 type createExpenseRequest struct {
 	Month    string `json:"month"`
 	BudgetID string `json:"budget_id,omitempty"`
@@ -51,7 +53,6 @@ func (a *App) apiCreateExpense(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "name and a positive amount are required"})
 		return
 	}
-	budgetID := strings.TrimSpace(request.BudgetID)
 	if request.Date != "" {
 		date, err := time.Parse("2006-01-02", request.Date)
 		if err != nil || date.Format("2006-01-02") != request.Date {
@@ -59,19 +60,20 @@ func (a *App) apiCreateExpense(c *gin.Context) {
 			return
 		}
 	}
-	expense, month, err := a.CreateExpense(CreateExpenseInput{
-		Month: request.Month, BudgetID: budgetID, Name: request.Name,
-		Amount: amount, Date: request.Date, Category: request.Category, ApplyAPIMapping: true,
+	var expense Expense
+	var month string
+	err := a.change(func(state *Store) (err error) {
+		month = state.ActiveMonth
+		expense, err = services.CreateExpense(state, services.ExpenseInput{
+			Name: request.Name, Amount: amount, Date: request.Date, Category: services.MappedCategory(state, request.Name),
+		})
+		return err
 	})
+	if errors.Is(err, services.ErrInvalidExpense) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid expense data"})
+		return
+	}
 	if err != nil {
-		if errors.Is(err, errBudgetNotFound) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "category not found for this month"})
-			return
-		}
-		if errors.Is(err, errInvalidExpense) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid month or expense data"})
-			return
-		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save expense"})
 		return
 	}
@@ -114,21 +116,15 @@ func (a *App) revokeAPIKey(c *gin.Context) {
 }
 
 func (a *App) storeAPIKey(hash, createdAt string) error {
-	a.mu.Lock()
-	if a.data.Auth == nil {
-		a.mu.Unlock()
-		return errors.New("account not configured")
-	}
-	oldHash, oldCreatedAt := a.data.Auth.APIKeyHash, a.data.Auth.APIKeyCreatedAt
-	a.data.Auth.APIKeyHash, a.data.Auth.APIKeyCreatedAt = hash, createdAt
-	if err := a.saveLocked(); err != nil {
-		a.data.Auth.APIKeyHash, a.data.Auth.APIKeyCreatedAt = oldHash, oldCreatedAt
-		a.mu.Unlock()
+	err := a.change(func(state *Store) error {
+		state.Auth.APIKeyHash, state.Auth.APIKeyCreatedAt = hash, createdAt
+		return nil
+	})
+	if err != nil {
 		return err
 	}
 	a.authMu.Lock()
+	defer a.authMu.Unlock()
 	a.apiKeyHash, a.apiKeyCreatedAt = hash, createdAt
-	a.authMu.Unlock()
-	a.mu.Unlock()
 	return nil
 }

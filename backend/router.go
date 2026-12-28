@@ -55,19 +55,15 @@ func (a *App) router() *gin.Engine {
 	router.POST("/api/v1/expenses", a.apiAuthMiddleware(), a.apiCreateExpense)
 
 	router.GET("/", a.home)
-	router.POST("/month", a.changeMonth)
 	router.POST("/settings", a.saveSettings)
 	router.POST("/settings/appearance", a.saveAppearance)
 	router.POST("/settings/active-month", a.setActiveMonth)
 	router.POST("/month/close", a.closeMonth)
 	router.POST("/settings/month/delete", a.deleteMonthData)
 
-	router.POST("/budget/:id/expense", a.addBudgetExpense)
-	router.POST("/budget/:id/expense/:expenseID/delete", a.deleteBudgetExpense)
-	router.POST("/standard-expenses", a.addStandardExpense)
+	router.POST("/standard-expenses", a.addExpense)
 	router.POST("/expenses/:id/delete", a.deleteExpense)
 	router.POST("/expenses/:id", a.updateExpense)
-	router.POST("/standard-expenses/:id/delete", a.deleteStandardExpense)
 
 	return router
 }

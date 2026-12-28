@@ -108,11 +108,11 @@ func Cents(value float64) float64 {
 func eachExpense(data domain.MonthData, visit func(expense domain.Expense, category string)) {
 	for _, budget := range data.Budgets {
 		for _, expense := range budget.Expenses {
-			visit(expense, strings.TrimSpace(categoryOr(budget.Category, budget.Name)))
+			visit(expense, categoryName(budget))
 		}
 	}
 	for _, expense := range data.StandardExpenses {
-		visit(expense, strings.TrimSpace(categoryOr(expense.Category, NoCategory)))
+		visit(expense, textOr(expense.Category, NoCategory))
 	}
 }
 
@@ -139,7 +139,7 @@ func BudgetStats(data domain.MonthData) []BudgetStat {
 		if budget.Amount <= 0 {
 			continue
 		}
-		name := strings.TrimSpace(categoryOr(budget.Category, budget.Name))
+		name := categoryName(budget)
 		stat := BudgetStat{Name: name, Spent: Cents(spent[strings.ToLower(name)]), Limit: budget.Amount}
 		stat.Differ = Cents(math.Abs(stat.Limit - stat.Spent))
 		stat.Over = stat.Spent > stat.Limit

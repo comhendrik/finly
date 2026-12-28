@@ -18,17 +18,16 @@ func (a *App) saveAppearance(c *gin.Context) {
 		c.String(http.StatusBadRequest, "invalid appearance")
 		return
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	previous := a.data.Appearance
-	if hasTheme {
-		a.data.Appearance.Theme = theme
-	}
-	if hasAccent {
-		a.data.Appearance.Accent = accent
-	}
-	if err := a.saveLocked(); err != nil {
-		a.data.Appearance = previous
+	err := a.change(func(state *Store) error {
+		if hasTheme {
+			state.Appearance.Theme = theme
+		}
+		if hasAccent {
+			state.Appearance.Accent = accent
+		}
+		return nil
+	})
+	if err != nil {
 		c.String(http.StatusInternalServerError, "could not save appearance")
 		return
 	}
