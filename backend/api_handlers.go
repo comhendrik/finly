@@ -62,7 +62,7 @@ func (a *App) apiCreateExpense(c *gin.Context) {
 	}
 	var expense Expense
 	var month string
-	err := a.change(func(state *Store) (err error) {
+	err := a.change(c, func(state *Store) (err error) {
 		month = state.ActiveMonth
 		expense, err = services.CreateExpense(state, services.ExpenseInput{
 			Name: request.Name, Amount: amount, Date: request.Date, Category: services.MappedCategory(state, request.Name),
@@ -85,46 +85,35 @@ func (a *App) apiCreateExpense(c *gin.Context) {
 }
 
 func (a *App) createAPIKey(c *gin.Context) {
-	a.authMu.RLock()
-	username := a.authUsername
-	a.authMu.RUnlock()
-	token, hash, err := a.signJWT(username, time.Now())
+	current := currentAccount(c)
+	token, hash, err := current.signJWT(time.Now())
 	if err != nil {
 		c.String(http.StatusInternalServerError, "API-Key konnte nicht erstellt werden.")
 		return
 	}
 	createdAt := time.Now().UTC().Format(time.RFC3339)
-	if err := a.storeAPIKey(hash, createdAt); err != nil {
+	if err := a.storeAPIKey(c, hash, createdAt); err != nil {
 		c.String(http.StatusInternalServerError, "API-Key konnte nicht gespeichert werden.")
 		return
 	}
 	c.Header("Cache-Control", "no-store, private")
 	c.Header("Pragma", "no-cache")
 	c.Header("Referrer-Policy", "no-referrer")
-	a.mu.Lock()
-	appearance := services.ReadAppearance(a.data.Appearance)
-	a.mu.Unlock()
+	appearance := services.ReadAppearance(current.State.Appearance)
 	c.HTML(http.StatusOK, "api_key_created.html", gin.H{"Appearance": appearance, "Token": token, "ExpiresAt": time.Now().AddDate(1, 0, 0).UTC().Format(time.RFC3339)})
 }
 
 func (a *App) revokeAPIKey(c *gin.Context) {
-	if err := a.storeAPIKey("", ""); err != nil {
+	if err := a.storeAPIKey(c, "", ""); err != nil {
 		c.String(http.StatusInternalServerError, "API-Key konnte nicht entfernt werden.")
 		return
 	}
 	c.Redirect(http.StatusSeeOther, "/?tab=settings&saved=API-Key+entfernt")
 }
 
-func (a *App) storeAPIKey(hash, createdAt string) error {
-	err := a.change(func(state *Store) error {
+func (a *App) storeAPIKey(c *gin.Context, hash, createdAt string) error {
+	return a.change(c, func(state *Store) error {
 		state.Auth.APIKeyHash, state.Auth.APIKeyCreatedAt = hash, createdAt
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	a.authMu.Lock()
-	defer a.authMu.Unlock()
-	a.apiKeyHash, a.apiKeyCreatedAt = hash, createdAt
-	return nil
 }

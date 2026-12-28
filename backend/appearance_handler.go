@@ -18,7 +18,7 @@ func (a *App) saveAppearance(c *gin.Context) {
 		c.String(http.StatusBadRequest, "invalid appearance")
 		return
 	}
-	err := a.change(func(state *Store) error {
+	err := a.change(c, func(state *Store) error {
 		if hasTheme {
 			state.Appearance.Theme = theme
 		}

@@ -23,12 +23,11 @@ func TestClosingAMonth(t *testing.T) {
 	}
 	state := func() Store {
 		t.Helper()
-		app.tenantRequestMu.Lock()
-		defer app.tenantRequestMu.Unlock()
-		if err := app.loadTenant("neu"); err != nil {
+		loaded, err := app.loadAccount("neu")
+		if err != nil {
 			t.Fatal(err)
 		}
-		return app.data
+		return loaded.State
 	}
 	activate := func(month string) string {
 		t.Helper()

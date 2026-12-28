@@ -18,17 +18,14 @@ import (
 
 const maxAccountImportBody = 25 << 20
 
-func (a *App) signJWT(username string, now time.Time) (string, string, error) {
-	a.authMu.RLock()
-	secret := append([]byte(nil), a.jwtSecret...)
-	a.authMu.RUnlock()
+func (account *account) signJWT(now time.Time) (string, string, error) {
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`))
 	jtiBytes := make([]byte, 16)
 	if _, err := rand.Read(jtiBytes); err != nil {
 		return "", "", err
 	}
 	claims, err := json.Marshal(map[string]any{
-		"sub":   username,
+		"sub":   account.Username,
 		"scope": "expenses:create",
 		"iat":   now.Unix(),
 		"exp":   now.AddDate(1, 0, 0).Unix(),
@@ -38,14 +35,14 @@ func (a *App) signJWT(username string, now time.Time) (string, string, error) {
 		return "", "", err
 	}
 	payload := header + "." + base64.RawURLEncoding.EncodeToString(claims)
-	mac := hmac.New(sha256.New, secret)
+	mac := hmac.New(sha256.New, account.jwtSecret)
 	mac.Write([]byte(payload))
 	token := payload + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 	digest := sha256.Sum256([]byte(token))
 	return token, hex.EncodeToString(digest[:]), nil
 }
 
-func (a *App) validAPIToken(token string) bool {
+func (account *account) validAPIToken(token string) bool {
 	if len(token) > 8192 {
 		return false
 	}
@@ -64,11 +61,7 @@ func (a *App) validAPIToken(token string) bool {
 	if json.Unmarshal(headerJSON, &header) != nil || header.Algorithm != "HS256" || header.Type != "JWT" {
 		return false
 	}
-	a.authMu.RLock()
-	secret := append([]byte(nil), a.jwtSecret...)
-	wantHash := a.apiKeyHash
-	username := a.authUsername
-	a.authMu.RUnlock()
+	wantHash := account.State.Auth.APIKeyHash
 	if wantHash == "" {
 		return false
 	}
@@ -76,7 +69,7 @@ func (a *App) validAPIToken(token string) bool {
 	if err != nil {
 		return false
 	}
-	mac := hmac.New(sha256.New, secret)
+	mac := hmac.New(sha256.New, account.jwtSecret)
 	mac.Write([]byte(parts[0] + "." + parts[1]))
 	if !hmac.Equal(sig, mac.Sum(nil)) {
 		return false
@@ -92,7 +85,7 @@ func (a *App) validAPIToken(token string) bool {
 		IssuedAt int64  `json:"iat"`
 		ID       string `json:"jti"`
 	}
-	if json.Unmarshal(claimsJSON, &claims) != nil || claims.Subject != username || claims.Scope != "expenses:create" || claims.ID == "" || claims.IssuedAt <= 0 || claims.IssuedAt > time.Now().Add(time.Minute).Unix() || claims.Expires <= claims.IssuedAt || time.Now().Unix() >= claims.Expires {
+	if json.Unmarshal(claimsJSON, &claims) != nil || claims.Subject != account.Username || claims.Scope != "expenses:create" || claims.ID == "" || claims.IssuedAt <= 0 || claims.IssuedAt > time.Now().Add(time.Minute).Unix() || claims.Expires <= claims.IssuedAt || time.Now().Unix() >= claims.Expires {
 		return false
 	}
 	digest := sha256.Sum256([]byte(token))
@@ -134,20 +127,24 @@ func (a *App) authMiddleware() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		a.tenantRequestMu.Lock()
-		defer a.tenantRequestMu.Unlock()
+		a.requestMu.Lock()
+		defer a.requestMu.Unlock()
+		key := ""
 		if isAPI {
-			username := apiTokenUsername(strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer "))
-			if username == "" || a.loadTenant(username) != nil {
-				c.Header("WWW-Authenticate", `Bearer realm="finly-api"`)
-				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "valid bearer token required"})
+			key = apiTokenUsername(strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer "))
+		} else {
+			key = a.sessionAccount(c)
+		}
+		if key != "" {
+			if loaded, err := a.loadAccount(key); err == nil {
+				c.Set(accountContextKey, loaded)
+				c.Next()
 				return
 			}
-			c.Next()
-			return
 		}
-		if key := a.sessionAccount(c); key != "" && a.loadTenant(key) == nil {
-			c.Next()
+		if isAPI {
+			c.Header("WWW-Authenticate", `Bearer realm="finly-api"`)
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "valid bearer token required"})
 			return
 		}
 		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
@@ -193,10 +190,10 @@ func sameOrigin(r *http.Request) bool {
 	return strings.EqualFold(parsed.Host, requestHost) && (parsed.Scheme == "https" || parsed.Scheme == "http")
 }
 
-func (a *App) apiAuthMiddleware() gin.HandlerFunc {
+func apiAuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := c.GetHeader("Authorization")
-		if !strings.HasPrefix(header, "Bearer ") || !a.validAPIToken(strings.TrimPrefix(header, "Bearer ")) {
+		if !strings.HasPrefix(header, "Bearer ") || !currentAccount(c).validAPIToken(strings.TrimPrefix(header, "Bearer ")) {
 			c.Header("WWW-Authenticate", `Bearer realm="finly-api"`)
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "valid bearer token required"})
 			return

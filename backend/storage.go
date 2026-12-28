@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/gin-gonic/gin"
 	_ "modernc.org/sqlite"
 )
 
@@ -71,59 +72,60 @@ func (a *App) load() error {
 	return nil
 }
 
-func (a *App) loadTenant(username string) error {
+// account is the signed-in account of a single request.
+type account struct {
+	Key, Username string
+	State         Store
+	jwtSecret     []byte
+}
+
+func (a *App) loadAccount(username string) (*account, error) {
+	loaded := &account{Key: strings.ToLower(username)}
 	var contents []byte
-	var canonical string
-	err := a.db.QueryRow(`SELECT u.username, s.payload FROM finly_users u JOIN finly_tenant_state s USING (username_key) WHERE u.username_key = ?`, strings.ToLower(username)).Scan(&canonical, &contents)
+	err := a.db.QueryRow(`SELECT u.username, s.payload FROM finly_users u JOIN finly_tenant_state s USING (username_key) WHERE u.username_key = ?`, loaded.Key).Scan(&loaded.Username, &contents)
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(contents, &loaded.State); err != nil {
+		return nil, fmt.Errorf("decode account data: %w", err)
+	}
+	if loaded.State.Auth == nil {
+		return nil, errors.New("account has no authentication data")
+	}
+	if loaded.State.Months == nil {
+		loaded.State.Months = make(map[string]MonthData)
+	}
+	loaded.jwtSecret, err = base64.RawStdEncoding.DecodeString(loaded.State.Auth.JWTSecret)
+	if err != nil || len(loaded.jwtSecret) != 32 {
+		return nil, errors.New("invalid API token key")
+	}
+	return loaded, nil
+}
+
+func (a *App) saveAccount(changed *account) error {
+	contents, err := json.Marshal(changed.State)
 	if err != nil {
 		return err
 	}
-	var state Store
-	if err := json.Unmarshal(contents, &state); err != nil {
-		return fmt.Errorf("decode tenant state: %w", err)
+	if _, err := a.db.Exec(`UPDATE finly_tenant_state SET payload = ? WHERE username_key = ?`, string(contents), changed.Key); err != nil {
+		return fmt.Errorf("write account data: %w", err)
 	}
-	if state.Auth == nil {
-		return errors.New("invalid tenant authentication data")
-	}
-	if state.Months == nil {
-		state.Months = make(map[string]MonthData)
-	}
-	jwtSecret, err := base64.RawStdEncoding.DecodeString(state.Auth.JWTSecret)
-	if err != nil || len(jwtSecret) != 32 {
-		return errors.New("invalid API token key")
-	}
-	a.data, a.currentTenant = state, strings.ToLower(canonical)
-	a.authMu.Lock()
-	a.authUsername, a.jwtSecret = canonical, jwtSecret
-	a.apiKeyHash, a.apiKeyCreatedAt = state.Auth.APIKeyHash, state.Auth.APIKeyCreatedAt
-	a.authMu.Unlock()
 	return nil
 }
 
-// change applies a change to the data of the current account and saves it. A
-// failed change needs no rollback, because every request loads the data again.
-func (a *App) change(apply func(*Store) error) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if err := apply(&a.data); err != nil {
-		return err
-	}
-	return a.saveLocked()
+const accountContextKey = "account"
+
+// currentAccount returns the account that authMiddleware loaded for the request.
+func currentAccount(c *gin.Context) *account {
+	return c.MustGet(accountContextKey).(*account)
 }
 
-// saveLocked persists the application state as a single JSON row. Callers
-// serialize writes with a.mu.
-func (a *App) saveLocked() error {
-	if a.currentTenant == "" {
-		return errors.New("no tenant is selected")
-	}
-	contents, err := json.Marshal(a.data)
-	if err != nil {
+// change applies a change to the account of the request and saves it. A failed
+// change needs no rollback, because every request loads the account again.
+func (a *App) change(c *gin.Context, apply func(*Store) error) error {
+	current := currentAccount(c)
+	if err := apply(&current.State); err != nil {
 		return err
 	}
-	_, err = a.db.Exec(`UPDATE finly_tenant_state SET payload = ? WHERE username_key = ?`, string(contents), a.currentTenant)
-	if err != nil {
-		return fmt.Errorf("write state: %w", err)
-	}
-	return nil
+	return a.saveAccount(current)
 }

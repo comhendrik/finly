@@ -30,7 +30,7 @@ func (a *App) saveSettings(c *gin.Context) {
 		Budgets:    readEdits(values, "budget", "name", amount),
 		Mappings:   readEdits(values, "mapping", "category", mapping),
 	}
-	err := a.change(func(state *Store) error { return services.UpdateSettings(state, input) })
+	err := a.change(c, func(state *Store) error { return services.UpdateSettings(state, input) })
 	switch {
 	case errors.Is(err, services.ErrInvalidPattern):
 		c.String(http.StatusBadRequest, "Ungültiges Regex-Muster im API-Mapping.")
@@ -70,7 +70,7 @@ func readEdits[T any](values formLists, kind, field string, row func(prefix stri
 
 func (a *App) setActiveMonth(c *gin.Context) {
 	month := c.PostForm("active_month")
-	err := a.change(func(state *Store) error {
+	err := a.change(c, func(state *Store) error {
 		return services.ChangeActiveMonth(state, month, c.PostForm("skip_closing") == "yes")
 	})
 	switch {
@@ -86,7 +86,7 @@ func (a *App) setActiveMonth(c *gin.Context) {
 }
 
 func (a *App) deleteMonthData(c *gin.Context) {
-	err := a.change(func(state *Store) error { return services.DeleteMonth(state, c.PostForm("month")) })
+	err := a.change(c, func(state *Store) error { return services.DeleteMonth(state, c.PostForm("month")) })
 	switch {
 	case errors.Is(err, services.ErrInvalidMonth):
 		c.String(http.StatusBadRequest, "invalid month")

@@ -12,41 +12,21 @@ import (
 )
 
 func (a *App) deleteAccount(c *gin.Context) {
-	a.authMu.RLock()
-	username := a.authUsername
-	a.authMu.RUnlock()
-	if !strings.EqualFold(strings.TrimSpace(c.PostForm("confirm_username")), username) {
+	current := currentAccount(c)
+	if !strings.EqualFold(strings.TrimSpace(c.PostForm("confirm_username")), current.Username) {
 		redirectAccountError(c, "confirm-delete")
 		return
 	}
-	tx, err := a.db.Begin()
-	if err != nil {
+	if _, err := a.db.Exec(`DELETE FROM finly_users WHERE username_key = ?`, current.Key); err != nil {
 		c.String(http.StatusInternalServerError, "Konto konnte nicht gelöscht werden.")
 		return
 	}
-	defer tx.Rollback()
-	if _, err := tx.Exec(`DELETE FROM finly_users WHERE username_key = ?`, a.currentTenant); err != nil {
-		c.String(http.StatusInternalServerError, "Konto konnte nicht gelöscht werden.")
-		return
-	}
-	if err := tx.Commit(); err != nil {
-		c.String(http.StatusInternalServerError, "Konto konnte nicht gelöscht werden.")
-		return
-	}
-	a.currentTenant = ""
-	a.data = Store{Months: make(map[string]MonthData)}
-	a.authMu.Lock()
-	a.authUsername, a.jwtSecret = "", nil
-	a.apiKeyHash, a.apiKeyCreatedAt = "", ""
-	a.authMu.Unlock()
 	a.clearCookie(c, sessionCookie, "/")
 	c.Redirect(http.StatusSeeOther, "/login?deleted=1")
 }
 
 func (a *App) exportAccountData(c *gin.Context) {
-	a.mu.Lock()
-	export, err := services.ExportData(&a.data, c.Query("from_month"), c.Query("to_month"))
-	a.mu.Unlock()
+	export, err := services.ExportData(&currentAccount(c).State, c.Query("from_month"), c.Query("to_month"))
 	if err != nil {
 		redirectAccountError(c, "invalid-month-range")
 		return
@@ -80,7 +60,7 @@ func (a *App) importAccountData(c *gin.Context) {
 		return
 	}
 
-	err = a.change(func(state *Store) error {
+	err = a.change(c, func(state *Store) error {
 		services.ApplyDataExport(state, export)
 		return nil
 	})

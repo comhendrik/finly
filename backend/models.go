@@ -42,23 +42,14 @@ type expenseForm struct {
 }
 
 type App struct {
-	mu              sync.Mutex
-	tenantRequestMu sync.Mutex
-	authMu          sync.RWMutex
-	db              *sql.DB
-	data            Store
-	currentTenant   string
-	authUsername    string
-	jwtSecret       []byte
-	apiKeyHash      string
-	apiKeyCreatedAt string
-	secureCookie    bool
-	oidc            *oidcClient
+	// requestMu serializes the requests of signed-in users. An account is loaded,
+	// changed and saved as a whole, so parallel changes would overwrite each other.
+	requestMu    sync.Mutex
+	db           *sql.DB
+	secureCookie bool
+	oidc         *oidcClient
 }
 
 func NewApp(db *sql.DB) *App {
-	return &App{
-		db:   db,
-		data: Store{Months: make(map[string]MonthData)},
-	}
+	return &App{db: db}
 }

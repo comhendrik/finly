@@ -18,7 +18,7 @@ func (a *App) closeMonth(c *gin.Context) {
 			input.Categories = append(input.Categories, services.ExpenseCategory{ExpenseID: id, Category: categories[i]})
 		}
 	}
-	err := a.change(func(state *Store) error { return services.CloseMonth(state, input) })
+	err := a.change(c, func(state *Store) error { return services.CloseMonth(state, input) })
 	switch {
 	case errors.Is(err, services.ErrNotClosable):
 		// Probably sent twice: the month is already closed.

@@ -52,7 +52,7 @@ func (a *App) router() *gin.Engine {
 	router.POST("/account/delete", a.deleteAccount)
 	router.GET("/account/export", a.exportAccountData)
 	router.POST("/account/import", a.importAccountData)
-	router.POST("/api/v1/expenses", a.apiAuthMiddleware(), a.apiCreateExpense)
+	router.POST("/api/v1/expenses", apiAuthMiddleware(), a.apiCreateExpense)
 
 	router.GET("/", a.home)
 	router.POST("/settings", a.saveSettings)

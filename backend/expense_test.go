@@ -30,12 +30,11 @@ func TestExpensesAndCategoriesAcrossMonths(t *testing.T) {
 	}
 	month := func(key string) MonthData {
 		t.Helper()
-		app.tenantRequestMu.Lock()
-		defer app.tenantRequestMu.Unlock()
-		if err := app.loadTenant("neu"); err != nil {
+		loaded, err := app.loadAccount("neu")
+		if err != nil {
 			t.Fatal(err)
 		}
-		return app.data.Months[key]
+		return loaded.State.Months[key]
 	}
 
 	post(200, "/settings/active-month", url.Values{"active_month": {"2026-01"}})

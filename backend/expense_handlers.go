@@ -19,20 +19,20 @@ func (a *App) addExpense(c *gin.Context) {
 		redirectAfterSave(c)
 		return
 	}
-	finishExpenseChange(c, a.change(func(state *Store) error {
+	finishExpenseChange(c, a.change(c, func(state *Store) error {
 		_, err := services.CreateExpense(state, input)
 		return err
 	}))
 }
 
 func (a *App) updateExpense(c *gin.Context) {
-	finishExpenseChange(c, a.change(func(state *Store) error {
+	finishExpenseChange(c, a.change(c, func(state *Store) error {
 		return services.UpdateExpense(state, c.Param("id"), expenseFromForm(c))
 	}))
 }
 
 func (a *App) deleteExpense(c *gin.Context) {
-	finishExpenseChange(c, a.change(func(state *Store) error {
+	finishExpenseChange(c, a.change(c, func(state *Store) error {
 		services.DeleteExpense(state, c.Param("id"))
 		return nil
 	}))
