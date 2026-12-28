@@ -47,8 +47,8 @@ type MonthClosing struct {
 }
 
 type Store struct {
-	ActiveMonth string               `json:"active_month,omitempty"`
-	APIMappings []APIMapping         `json:"api_mappings,omitempty"`
+	ActiveMonth string       `json:"active_month,omitempty"`
+	APIMappings []APIMapping `json:"api_mappings,omitempty"`
 	// Income and FixedCosts remain to support imports from older JSON files.
 	Income     float64              `json:"income"`
 	FixedCosts []FixedCost          `json:"fixed_costs"`

@@ -69,7 +69,7 @@ func (a *App) startLogin(c *gin.Context) {
 		return
 	}
 	for _, table := range []string{"finly_oidc_transactions", "finly_sessions"} {
-		if _, err := a.db.Exec(`DELETE FROM ` + table + ` WHERE expires_at <= ?`, time.Now().Unix()); err != nil {
+		if _, err := a.db.Exec(`DELETE FROM `+table+` WHERE expires_at <= ?`, time.Now().Unix()); err != nil {
 			log.Printf("remove expired rows from %s: %v", table, err)
 		}
 	}

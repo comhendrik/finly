@@ -77,28 +77,44 @@ func (a *App) loadTenant(username string) error {
 	var contents []byte
 	var canonical string
 	err := a.db.QueryRow(`SELECT u.username, s.payload FROM finly_users u JOIN finly_tenant_state s USING (username_key) WHERE u.username_key = ?`, strings.ToLower(username)).Scan(&canonical, &contents)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	var state Store
-	if err := json.Unmarshal(contents, &state); err != nil { return fmt.Errorf("decode tenant state: %w", err) }
-	if state.Auth == nil { return errors.New("invalid tenant authentication data") }
-	if state.Months == nil { state.Months = make(map[string]MonthData) }
+	if err := json.Unmarshal(contents, &state); err != nil {
+		return fmt.Errorf("decode tenant state: %w", err)
+	}
+	if state.Auth == nil {
+		return errors.New("invalid tenant authentication data")
+	}
+	if state.Months == nil {
+		state.Months = make(map[string]MonthData)
+	}
 	activeMonth := normalizeActiveMonth(state.ActiveMonth)
 	needsMigration := state.ActiveMonth != activeMonth
 	state.ActiveMonth = activeMonth
 	state.APIMappings, needsMigration = normalizeAPIMappings(state.APIMappings, needsMigration)
-	if state.FixedCosts == nil { state.FixedCosts = []FixedCost{} }
+	if state.FixedCosts == nil {
+		state.FixedCosts = []FixedCost{}
+	}
 	jwtSecret, jwtErr := base64.RawStdEncoding.DecodeString(state.Auth.JWTSecret)
 	if state.Auth.JWTSecret == "" {
 		jwtSecret = make([]byte, 32)
-		if _, err := rand.Read(jwtSecret); err != nil { return err }
+		if _, err := rand.Read(jwtSecret); err != nil {
+			return err
+		}
 		state.Auth.JWTSecret = base64.RawStdEncoding.EncodeToString(jwtSecret)
-	} else if jwtErr != nil || len(jwtSecret) != 32 { return errors.New("invalid API token key") }
+	} else if jwtErr != nil || len(jwtSecret) != 32 {
+		return errors.New("invalid API token key")
+	}
 	a.data, a.currentTenant = state, strings.ToLower(canonical)
 	a.authMu.Lock()
 	a.authUsername, a.jwtSecret = canonical, jwtSecret
 	a.apiKeyHash, a.apiKeyCreatedAt = state.Auth.APIKeyHash, state.Auth.APIKeyCreatedAt
 	a.authMu.Unlock()
-	if state.Auth.JWTSecret != "" && jwtErr == nil && !needsMigration { return nil }
+	if state.Auth.JWTSecret != "" && jwtErr == nil && !needsMigration {
+		return nil
+	}
 	return a.saveLocked()
 }
 
@@ -143,11 +159,11 @@ func normalizeAPIMappings(raw []APIMapping, changed bool) ([]APIMapping, bool) {
 			mappings = append(mappings, mapping)
 		}
 		for _, name := range names {
-		trimmedName := strings.TrimSpace(name)
-		if trimmedName != name {
-			changed = true
-		}
-		name = trimmedName
+			trimmedName := strings.TrimSpace(name)
+			if trimmedName != name {
+				changed = true
+			}
+			name = trimmedName
 			nameKey := strings.ToLower(name)
 			if name == "" || seenNames[nameKey] {
 				changed = true
@@ -163,11 +179,17 @@ func normalizeAPIMappings(raw []APIMapping, changed bool) ([]APIMapping, bool) {
 // saveLocked persists the application state as a single JSON row. Callers
 // serialize writes with a.mu.
 func (a *App) saveLocked() error {
-	if a.currentTenant == "" { return errors.New("no tenant is selected") }
+	if a.currentTenant == "" {
+		return errors.New("no tenant is selected")
+	}
 	contents, err := json.Marshal(a.data)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	_, err = a.db.Exec(`UPDATE finly_tenant_state SET payload = ? WHERE username_key = ?`, string(contents), a.currentTenant)
-	if err != nil { return fmt.Errorf("write state: %w", err) }
+	if err != nil {
+		return fmt.Errorf("write state: %w", err)
+	}
 	return nil
 }
 
@@ -179,24 +201,45 @@ func (a *App) defaultsForMonthLocked(monthKey string) (float64, []FixedCost) {
 	var previousDate, followingDate time.Time
 	var hasPrevious, hasFollowing bool
 	for key, month := range a.data.Months {
-		if !month.Initialized { continue }
+		if !month.Initialized {
+			continue
+		}
 		date, err := time.Parse("2006-01", key)
-		if err != nil { continue }
-		if !date.After(target) && (!hasPrevious || date.After(previousDate)) { previous, previousDate, hasPrevious = month, date, true }
-		if date.After(target) && (!hasFollowing || date.Before(followingDate)) { following, followingDate, hasFollowing = month, date, true }
+		if err != nil {
+			continue
+		}
+		if !date.After(target) && (!hasPrevious || date.After(previousDate)) {
+			previous, previousDate, hasPrevious = month, date, true
+		}
+		if date.After(target) && (!hasFollowing || date.Before(followingDate)) {
+			following, followingDate, hasFollowing = month, date, true
+		}
 	}
-	if hasPrevious { return previous.Income, append([]FixedCost{}, previous.FixedCosts...) }
-	if hasFollowing { return following.Income, append([]FixedCost{}, following.FixedCosts...) }
+	if hasPrevious {
+		return previous.Income, append([]FixedCost{}, previous.FixedCosts...)
+	}
+	if hasFollowing {
+		return following.Income, append([]FixedCost{}, following.FixedCosts...)
+	}
 	return a.data.Income, append([]FixedCost{}, a.data.FixedCosts...)
 }
 
 // monthDataLocked returns a writable month snapshot. The caller must hold a.mu.
 func (a *App) monthDataLocked(rawMonth string) (string, MonthData) {
-	if strings.TrimSpace(rawMonth) == "" { rawMonth = a.data.ActiveMonth }
+	if strings.TrimSpace(rawMonth) == "" {
+		rawMonth = a.data.ActiveMonth
+	}
 	key := parseMonth(rawMonth).Format("2006-01")
 	month := a.data.Months[key]
-	if !month.Initialized { month.Income, month.FixedCosts = a.defaultsForMonthLocked(key); month.Initialized = true }
-	if month.Budgets == nil { month.Budgets = []Budget{} }
-	if month.StandardExpenses == nil { month.StandardExpenses = []Expense{} }
+	if !month.Initialized {
+		month.Income, month.FixedCosts = a.defaultsForMonthLocked(key)
+		month.Initialized = true
+	}
+	if month.Budgets == nil {
+		month.Budgets = []Budget{}
+	}
+	if month.StandardExpenses == nil {
+		month.StandardExpenses = []Expense{}
+	}
 	return key, month
 }

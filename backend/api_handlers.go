@@ -2,8 +2,8 @@ package backend
 
 import (
 	"encoding/json"
-	"io"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -13,12 +13,12 @@ import (
 )
 
 type createExpenseRequest struct {
-	Month    string  `json:"month"`
-	BudgetID string  `json:"budget_id,omitempty"`
-	Name     string  `json:"name"`
-	Amount   string  `json:"amount"`
-	Date     string  `json:"date,omitempty"`
-	Category string  `json:"category,omitempty"`
+	Month    string `json:"month"`
+	BudgetID string `json:"budget_id,omitempty"`
+	Name     string `json:"name"`
+	Amount   string `json:"amount"`
+	Date     string `json:"date,omitempty"`
+	Category string `json:"category,omitempty"`
 }
 
 func filterAmountText(raw string) string {
@@ -64,8 +64,14 @@ func (a *App) apiCreateExpense(c *gin.Context) {
 		Amount: amount, Date: request.Date, Category: request.Category, ApplyAPIMapping: true,
 	})
 	if err != nil {
-		if errors.Is(err, errBudgetNotFound) { c.JSON(http.StatusNotFound, gin.H{"error": "category not found for this month"}); return }
-		if errors.Is(err, errInvalidExpense) { c.JSON(http.StatusBadRequest, gin.H{"error": "invalid month or expense data"}); return }
+		if errors.Is(err, errBudgetNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "category not found for this month"})
+			return
+		}
+		if errors.Is(err, errInvalidExpense) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid month or expense data"})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save expense"})
 		return
 	}
@@ -81,9 +87,15 @@ func (a *App) createAPIKey(c *gin.Context) {
 	username := a.authUsername
 	a.authMu.RUnlock()
 	token, hash, err := a.signJWT(username, time.Now())
-	if err != nil { c.String(http.StatusInternalServerError, "API-Key konnte nicht erstellt werden."); return }
+	if err != nil {
+		c.String(http.StatusInternalServerError, "API-Key konnte nicht erstellt werden.")
+		return
+	}
 	createdAt := time.Now().UTC().Format(time.RFC3339)
-	if err := a.storeAPIKey(hash, createdAt); err != nil { c.String(http.StatusInternalServerError, "API-Key konnte nicht gespeichert werden."); return }
+	if err := a.storeAPIKey(hash, createdAt); err != nil {
+		c.String(http.StatusInternalServerError, "API-Key konnte nicht gespeichert werden.")
+		return
+	}
 	c.Header("Cache-Control", "no-store, private")
 	c.Header("Pragma", "no-cache")
 	c.Header("Referrer-Policy", "no-referrer")
@@ -94,13 +106,19 @@ func (a *App) createAPIKey(c *gin.Context) {
 }
 
 func (a *App) revokeAPIKey(c *gin.Context) {
-	if err := a.storeAPIKey("", ""); err != nil { c.String(http.StatusInternalServerError, "API-Key konnte nicht entfernt werden."); return }
+	if err := a.storeAPIKey("", ""); err != nil {
+		c.String(http.StatusInternalServerError, "API-Key konnte nicht entfernt werden.")
+		return
+	}
 	c.Redirect(http.StatusSeeOther, "/?tab=settings&saved=API-Key+entfernt")
 }
 
 func (a *App) storeAPIKey(hash, createdAt string) error {
 	a.mu.Lock()
-	if a.data.Auth == nil { a.mu.Unlock(); return errors.New("account not configured") }
+	if a.data.Auth == nil {
+		a.mu.Unlock()
+		return errors.New("account not configured")
+	}
 	oldHash, oldCreatedAt := a.data.Auth.APIKeyHash, a.data.Auth.APIKeyCreatedAt
 	a.data.Auth.APIKeyHash, a.data.Auth.APIKeyCreatedAt = hash, createdAt
 	if err := a.saveLocked(); err != nil {

@@ -12,14 +12,22 @@ import (
 
 func Run() {
 	// Variables already set in the environment take precedence over .env.
-	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) { log.Fatalf("read .env: %v", err) }
+	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Fatalf("read .env: %v", err)
+	}
 	secureCookie := os.Getenv("COOKIE_SECURE") != "false"
 	oidc, err := oidcClientFromEnv(secureCookie)
-	if err != nil { log.Fatalf("configure Pocket ID: %v", err) }
+	if err != nil {
+		log.Fatalf("configure Pocket ID: %v", err)
+	}
 	databasePath := os.Getenv("DATABASE_PATH")
-	if databasePath == "" { databasePath = "data/finly.db" }
+	if databasePath == "" {
+		databasePath = "data/finly.db"
+	}
 	db, err := openDatabase(databasePath)
-	if err != nil { log.Fatalf("open database %s: %v", databasePath, err) }
+	if err != nil {
+		log.Fatalf("open database %s: %v", databasePath, err)
+	}
 	defer db.Close()
 
 	app := NewApp(db)
@@ -34,7 +42,9 @@ func Run() {
 	address := os.Getenv("ADDR")
 	if address == "" {
 		port := os.Getenv("PORT")
-		if port == "" { port = "8080" }
+		if port == "" {
+			port = "8080"
+		}
 		address = ":" + port
 	}
 

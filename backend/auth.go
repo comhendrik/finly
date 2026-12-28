@@ -24,15 +24,19 @@ func (a *App) signJWT(username string, now time.Time) (string, string, error) {
 	a.authMu.RUnlock()
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`))
 	jtiBytes := make([]byte, 16)
-	if _, err := rand.Read(jtiBytes); err != nil { return "", "", err }
+	if _, err := rand.Read(jtiBytes); err != nil {
+		return "", "", err
+	}
 	claims, err := json.Marshal(map[string]any{
-		"sub": username,
+		"sub":   username,
 		"scope": "expenses:create",
-		"iat": now.Unix(),
-		"exp": now.AddDate(1, 0, 0).Unix(),
-		"jti": base64.RawURLEncoding.EncodeToString(jtiBytes),
+		"iat":   now.Unix(),
+		"exp":   now.AddDate(1, 0, 0).Unix(),
+		"jti":   base64.RawURLEncoding.EncodeToString(jtiBytes),
 	})
-	if err != nil { return "", "", err }
+	if err != nil {
+		return "", "", err
+	}
 	payload := header + "." + base64.RawURLEncoding.EncodeToString(claims)
 	mac := hmac.New(sha256.New, secret)
 	mac.Write([]byte(payload))
@@ -42,28 +46,55 @@ func (a *App) signJWT(username string, now time.Time) (string, string, error) {
 }
 
 func (a *App) validAPIToken(token string) bool {
-	if len(token) > 8192 { return false }
+	if len(token) > 8192 {
+		return false
+	}
 	parts := strings.Split(token, ".")
-	if len(parts) != 3 { return false }
+	if len(parts) != 3 {
+		return false
+	}
 	headerJSON, err := base64.RawURLEncoding.DecodeString(parts[0])
-	if err != nil { return false }
-	var header struct { Algorithm string `json:"alg"`; Type string `json:"typ"` }
-	if json.Unmarshal(headerJSON, &header) != nil || header.Algorithm != "HS256" || header.Type != "JWT" { return false }
+	if err != nil {
+		return false
+	}
+	var header struct {
+		Algorithm string `json:"alg"`
+		Type      string `json:"typ"`
+	}
+	if json.Unmarshal(headerJSON, &header) != nil || header.Algorithm != "HS256" || header.Type != "JWT" {
+		return false
+	}
 	a.authMu.RLock()
 	secret := append([]byte(nil), a.jwtSecret...)
 	wantHash := a.apiKeyHash
 	username := a.authUsername
 	a.authMu.RUnlock()
-	if wantHash == "" { return false }
+	if wantHash == "" {
+		return false
+	}
 	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
-	if err != nil { return false }
+	if err != nil {
+		return false
+	}
 	mac := hmac.New(sha256.New, secret)
 	mac.Write([]byte(parts[0] + "." + parts[1]))
-	if !hmac.Equal(sig, mac.Sum(nil)) { return false }
+	if !hmac.Equal(sig, mac.Sum(nil)) {
+		return false
+	}
 	claimsJSON, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil { return false }
-	var claims struct { Subject string `json:"sub"`; Scope string `json:"scope"`; Expires int64 `json:"exp"`; IssuedAt int64 `json:"iat"`; ID string `json:"jti"` }
-	if json.Unmarshal(claimsJSON, &claims) != nil || claims.Subject != username || claims.Scope != "expenses:create" || claims.ID == "" || claims.IssuedAt <= 0 || claims.IssuedAt > time.Now().Add(time.Minute).Unix() || claims.Expires <= claims.IssuedAt || time.Now().Unix() >= claims.Expires { return false }
+	if err != nil {
+		return false
+	}
+	var claims struct {
+		Subject  string `json:"sub"`
+		Scope    string `json:"scope"`
+		Expires  int64  `json:"exp"`
+		IssuedAt int64  `json:"iat"`
+		ID       string `json:"jti"`
+	}
+	if json.Unmarshal(claimsJSON, &claims) != nil || claims.Subject != username || claims.Scope != "expenses:create" || claims.ID == "" || claims.IssuedAt <= 0 || claims.IssuedAt > time.Now().Add(time.Minute).Unix() || claims.Expires <= claims.IssuedAt || time.Now().Unix() >= claims.Expires {
+		return false
+	}
 	digest := sha256.Sum256([]byte(token))
 	gotHash := hex.EncodeToString(digest[:])
 	return subtle.ConstantTimeCompare([]byte(gotHash), []byte(wantHash)) == 1
@@ -85,7 +116,9 @@ func (a *App) authMiddleware() gin.HandlerFunc {
 		}
 		if c.Request.Method == http.MethodPost {
 			maxBody := int64(1 << 20)
-			if c.Request.URL.Path == "/account/import" { maxBody = maxAccountImportBody }
+			if c.Request.URL.Path == "/account/import" {
+				maxBody = maxAccountImportBody
+			}
 			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBody)
 		}
 		path := c.Request.URL.Path
@@ -97,7 +130,10 @@ func (a *App) authMiddleware() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		if path == "/login" || path == "/logout" || strings.HasPrefix(path, "/auth/") { c.Next(); return }
+		if path == "/login" || path == "/logout" || strings.HasPrefix(path, "/auth/") {
+			c.Next()
+			return
+		}
 		a.tenantRequestMu.Lock()
 		defer a.tenantRequestMu.Unlock()
 		if isAPI {
@@ -125,21 +161,35 @@ func (a *App) authMiddleware() gin.HandlerFunc {
 
 func apiTokenUsername(token string) string {
 	parts := strings.Split(token, ".")
-	if len(parts) != 3 { return "" }
+	if len(parts) != 3 {
+		return ""
+	}
 	claimsJSON, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil { return "" }
-	var claims struct { Subject string `json:"sub"` }
-	if json.Unmarshal(claimsJSON, &claims) != nil { return "" }
+	if err != nil {
+		return ""
+	}
+	var claims struct {
+		Subject string `json:"sub"`
+	}
+	if json.Unmarshal(claimsJSON, &claims) != nil {
+		return ""
+	}
 	return claims.Subject
 }
 
 func sameOrigin(r *http.Request) bool {
 	origin := r.Header.Get("Origin")
-	if origin == "" { origin = r.Header.Get("Referer") }
+	if origin == "" {
+		origin = r.Header.Get("Referer")
+	}
 	parsed, err := url.Parse(origin)
-	if err != nil || parsed.Host == "" { return false }
+	if err != nil || parsed.Host == "" {
+		return false
+	}
 	requestHost := r.Host
-	if forwarded := r.Header.Get("X-Forwarded-Host"); forwarded != "" { requestHost = forwarded }
+	if forwarded := r.Header.Get("X-Forwarded-Host"); forwarded != "" {
+		requestHost = forwarded
+	}
 	return strings.EqualFold(parsed.Host, requestHost) && (parsed.Scheme == "https" || parsed.Scheme == "http")
 }
 
