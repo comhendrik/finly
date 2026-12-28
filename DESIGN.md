@@ -137,7 +137,12 @@ Neue Komponenten sollen anhand des tatsächlichen Platzbedarfs umbrechen und dü
 ## Referenzen im Repository
 
 - Gemeinsame Styles und responsive Regeln: [`frontend/static/app.css`](frontend/static/app.css)
-- Hauptnavigation und Finanzansichten: [`frontend/templates/index.html`](frontend/templates/index.html)
+- Seitenrahmen mit Hauptnavigation: [`frontend/templates/index.html`](frontend/templates/index.html)
+- Übersicht: [`frontend/templates/overview.html`](frontend/templates/overview.html)
+- Statistik: [`frontend/templates/analytics.html`](frontend/templates/analytics.html)
+- Monatsabschluss: [`frontend/templates/closing.html`](frontend/templates/closing.html)
+- Einstellungen: [`frontend/templates/settings.html`](frontend/templates/settings.html)
+- Konto: [`frontend/templates/account.html`](frontend/templates/account.html)
+- Gemeinsame Bausteine: [`frontend/templates/partials.html`](frontend/templates/partials.html)
 - Anmeldung: [`frontend/templates/login.html`](frontend/templates/login.html)
-- Registrierung: [`frontend/templates/signup.html`](frontend/templates/signup.html)
-- Konto-Einrichtung: [`frontend/templates/setup.html`](frontend/templates/setup.html)
+- Verhalten der Oberfläche: [`frontend/static/app.js`](frontend/static/app.js)

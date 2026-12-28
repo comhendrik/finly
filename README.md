@@ -24,7 +24,7 @@ docker compose cp server:/data ./finly-backup
 docker compose start server
 ```
 
-Vorhandene `data/finly.json`-Dateien werden beim Start nicht eingelesen. Daten werden ausschließlich über **Konto → Daten importieren** aus einem benutzerunabhängigen Finly-JSON-Export übernommen. Im Konto-Menü kannst du auch einen Export für eine inklusive Von-bis-Monatsspanne erstellen.
+Daten übernimmst du über **Konto → Daten importieren** aus einem benutzerunabhängigen Finly-JSON-Export. Im Konto-Menü kannst du auch einen Export für eine inklusive Von-bis-Monatsspanne erstellen.
 
 Unter **Konto** kannst du dein Konto samt zugehörigen Finanzdaten löschen oder einen JSON-Export in ein anderes Finly-Konto importieren. Im Export sind keine Kontodaten enthalten; beim Import werden nur die Monate aus der Datei ersetzt. Die auswählbare Exportspanne umfasst höchstens 240 Monate.
 
@@ -37,10 +37,6 @@ go run ./backend/cmd/finly
 ```
 
 Finly liest `.env` selbst ein; bereits gesetzte Umgebungsvariablen haben Vorrang. Die Datenbank wird beim ersten Start unter `data/finly.db` angelegt. Einen anderen Ort legst du mit `DATABASE_PATH` fest.
-
-### Umstieg von PostgreSQL
-
-Finly liest vorhandene PostgreSQL-Datenbanken nicht mehr ein. Erstelle **vor dem Update** in der alten Version unter **Konto** einen JSON-Export und importiere ihn nach der ersten Anmeldung in der neuen Version. Nicht im Export enthalten sind API-Key, API-Mappings und aktiver Monat; diese richtest du danach neu ein.
 
 ### Datenbank neu aufsetzen
 
@@ -138,18 +134,19 @@ Der API-Key kann nur Ausgaben hinzufügen. Es gibt keine API-Endpunkte zum Lesen
 
 Die Anmeldung ersetzt keine TLS-Terminierung, Firewall, sichere Host-Konfiguration oder Backups.
 
-Einkommen, Fixkosten, Kategorien und Ausgaben sind je Monat gespeichert. In den Einstellungen wählst du unter **Darstellung** das Design (hell, dunkel oder wie das Gerät) und die Grundfarbe; beides gilt für das ganze Konto, wird sofort gespeichert und ist nicht Teil des Datenexports. Außerdem lassen sich dort Einkommen, Fixkosten und Kategorien für den ausgewählten Monat ändern. Ausgaben erscheinen in ihrer Kategorie; beim Erfassen kann die Kategorie auch leer bleiben. Der Restbetrag berücksichtigt die Limits von Kategorien mit Obergrenze sowie die Ausgaben in Kategorien ohne Obergrenze und ohne Kategorie. Beim ersten Speichern eines Monats werden Einkommen und Fixkosten aus dem nächstliegenden gespeicherten Monat übernommen. Aktivierst du einen neuen Monat, übernimmt Finly außerdem die Kategorien mit ihren Obergrenzen aus dem bisher aktiven Monat, aber ohne deren Ausgaben. Über **Bearbeiten** in der Übersicht änderst du Bezeichnung, Betrag, Datum und Kategorie einer Ausgabe; das Datum ändert nicht, zu welchem Monat sie zählt.
+Einkommen, Fixkosten, Kategorien und Ausgaben sind je Monat gespeichert. In den Einstellungen wählst du unter **Darstellung** das Design (hell, dunkel oder wie das Gerät) und die Grundfarbe; beides gilt für das ganze Konto, wird sofort gespeichert und ist nicht Teil des Datenexports. Außerdem lassen sich dort Einkommen, Fixkosten und Kategorien für den ausgewählten Monat ändern. Ausgaben erscheinen in ihrer Kategorie. Der Restbetrag ist Einkommen plus Übertrag minus Fixkosten und Ausgaben; Obergrenzen von Kategorien dienen nur zur Orientierung. Beim ersten Speichern eines Monats werden Einkommen und Fixkosten aus dem nächstliegenden gespeicherten Monat übernommen: aus dem letzten davor oder, wenn es keinen gibt, aus dem ersten danach. Aktivierst du einen neuen Monat, übernimmt Finly außerdem die Kategorien mit ihren Obergrenzen aus dem bisher aktiven Monat, aber ohne deren Ausgaben. Über **Bearbeiten** in der Übersicht änderst du Bezeichnung, Betrag, Datum und Kategorie einer Ausgabe; das Datum ändert nicht, zu welchem Monat sie zählt.
 
 **Monatsabschluss:** Wechselst du in einen späteren Monat, zeigt Finly zuerst die Bilanz des bisherigen. Dort ordnest du Ausgaben ohne Kategorie zu und entscheidest, ob der Rest in den neuen Monat übertragen, als gespart zurückgelegt oder nicht weiter berücksichtigt wird. Ein Übertrag erscheint getrennt vom Einkommen und zählt zum verfügbaren Geld des neuen Monats. Änderst du einen abgeschlossenen Monat nachträglich, fragt Finly beim nächsten Wechsel erneut; bis dahin gilt der bisherige Betrag. Der Abschluss gehört zu den Monatsdaten und ist im Datenexport enthalten.
 
 **Statistik:** Für die letzten zwölf Monate, ein Jahr oder den gesamten Zeitraum zeigt Finly Einkommen und Ausgaben, den Überschuss und die Kategorien im Zeitverlauf. Für einen einzelnen Monat zeigt es den Verlauf der Ausgaben im Vergleich zum Vormonat und die Budgets. Überträge zählen dort nicht als Einkommen, weil das Geld sonst doppelt vorkäme.
 
- Liegt der Monat vor allen gespeicherten Monaten, dienen die Werte des ältesten bekannten Monats als Vorlage; für spätere Monate gelten die Werte des letzten bekannten Monats. Bereits gespeicherte Monatswerte bleiben unverändert. Der Go-Dienst speichert den Zustand in einer SQLite-Datei.
-
 ## Projektstruktur
 
-- `frontend/` enthält HTML-Templates und statische Styles, die der Go-Server ausliefert.
-- `backend/cmd/finly/` ist der Programmeinstieg.
-- `backend/` enthält HTTP-Routen, Handler, Authentifizierung, Speicherung und Hilfsfunktionen.
+- `backend/cmd/finly/` ist der Programmeinstieg: Er liest die Konfiguration und startet den Server.
 - `backend/domain/` enthält die Datenmodelle.
-- `backend/services/` enthält Geschäftsregeln, die von Weboberfläche und API gemeinsam genutzt werden.
+- `backend/services/` enthält die Geschäftsregeln, die Weboberfläche und API gemeinsam nutzen, ohne HTTP und SQL.
+- `backend/storage/` speichert Konten, Sitzungen und begonnene Anmeldungen in SQLite.
+- `backend/auth/` enthält die Anmeldung mit Pocket ID und die API-Token.
+- `backend/web/` enthält Routen, Middleware, Handler und die Aufbereitung für die Templates.
+- `frontend/templates/` enthält die HTML-Templates: `index.html` ist der gemeinsame Rahmen, dazu kommt eine Datei je Ansicht. `partials.html` enthält gemeinsam genutzte Teile.
+- `frontend/static/` enthält Styles und JavaScript. Einen Build-Schritt gibt es nicht.

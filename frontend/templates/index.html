@@ -28,12 +28,5 @@
 {{else if eq .Tab "settings"}}{{template "settings" .}}{{else}}
 {{template "overview" .}}
 {{end}}
-</div></main></div><script>
-document.addEventListener('click',function(event){
- const add=event.target.closest('[data-add]');
- if(add){const kind=add.dataset.add;const template=document.getElementById('new-'+kind+'-template');const list=document.getElementById(kind==='fixed'?'fixed-cost-list':kind==='budget'?'budget-list':'api-mapping-list');const empty=list.querySelector('.empty-small');if(empty)empty.remove();list.appendChild(template.content.cloneNode(true));lucide.createIcons();return;}
- const remove=event.target.closest('[data-remove]');
- if(remove){const row=remove.closest('.settings-edit-row');const flag=row.querySelector('.delete-flag');if(flag){flag.checked=true;row.classList.add('marked-delete');}else{row.remove();}}
-});document.addEventListener("click",function(event){const edit=event.target.closest("[data-edit-category]");if(edit){const row=edit.closest(".standard-expense-row");const form=row.querySelector(".category-edit-form");form.hidden=false;row.classList.add("editing");form.querySelector("input[name=category]").focus();return;}const cancel=event.target.closest("[data-cancel-category]");if(cancel){const row=cancel.closest(".standard-expense-row");row.querySelector(".category-edit-form").hidden=true;row.classList.remove("editing");}});const editModeButton=document.querySelector("[data-edit-mode-toggle]");if(editModeButton){editModeButton.addEventListener("click",()=>{const content=editModeButton.closest(".content");const active=content.classList.toggle("edit-mode");editModeButton.setAttribute("aria-pressed",String(active));editModeButton.querySelector("span").textContent=active?"Fertig":"Bearbeiten";})}const periodSelect=document.getElementById("analytics-period");if(periodSelect){const updatePeriod=()=>{document.querySelector(".analytics-month").hidden=periodSelect.value!=="month";document.querySelector(".analytics-year").hidden=periodSelect.value!=="year"};periodSelect.addEventListener("change",updatePeriod);updatePeriod()}lucide.createIcons();
-</script><script src="/static/appearance.js?v=1"></script>
+</div></main></div><script src="/static/app.js?v=1"></script><script src="/static/appearance.js?v=1"></script>
 </body></html>
